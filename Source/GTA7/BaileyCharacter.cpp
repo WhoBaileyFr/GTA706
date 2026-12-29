@@ -62,8 +62,8 @@ ABaileyCharacter::ABaileyCharacter()
 	// Smooth GTA Third-Person SpringArm Camera
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
-	CameraBoom->TargetArmLength = 340.f;
-	CameraBoom->SocketOffset = FVector(0.f, 52.f, 68.f);
+	CameraBoom->TargetArmLength = 440.f;
+	CameraBoom->SocketOffset = FVector(0.f, 52.f, 50.f);
 	CameraBoom->bUsePawnControlRotation = true;
 	CameraBoom->bEnableCameraLag = true;
 	CameraBoom->CameraLagSpeed = 10.f;
@@ -229,27 +229,18 @@ void ABaileyCharacter::BeginPlay()
 		}
 	}
 
-	// Prefer Humanoit Bailey (rigged PBR: beanie, hoodie, moto jacket, cargo jeans, high-tops).
-	// Imported onto the Ch28 Mixamo skeleton, with joint names stripped to Hips/Head/RightHand.
-	USkeletalMesh* HumanoitBailey = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/LittleMexico/Characters/BaileyHumanoit/Fitted_body.Fitted_body"));
-	USkeletalMesh* MixamoBailey = HumanoitBailey ? HumanoitBailey : LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/LittleMexico/Mixamo/Ch28_nonPBR/Ch28_nonPBR.Ch28_nonPBR"));
-	const bool bHumanoitBailey = (HumanoitBailey != nullptr);
+	// Bailey = the clean, verified full-color Mixamo Ch28 rig. The Humanoit Fitted_body mesh is
+	// intentionally NOT used: its A-pose bind was skinned to the T-pose Mixamo skeleton and twisted
+	// the body in-game.
+	USkeletalMesh* MixamoBailey = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/LittleMexico/Mixamo/Ch28_nonPBR/Ch28_nonPBR.Ch28_nonPBR"));
+	const bool bHumanoitBailey = false;
 	if (MixamoBailey)
 	{
 		GetMesh()->SetSkeletalMesh(MixamoBailey);
 		GetMesh()->EmptyOverrideMaterials();
-		if (bHumanoitBailey)
-		{
-			// Mesh bounds run about -2.8..191.5 cm. Scale to ~6'1" and plant the soles on the capsule bottom.
-			const float HumanoitScale = 0.96f;
-			GetMesh()->SetRelativeScale3D(FVector(HumanoitScale));
-			GetMesh()->SetRelativeLocation(FVector(0.f, 0.f, -92.5f - (-2.83f * HumanoitScale)));
-		}
-		else
-		{
-			GetMesh()->SetRelativeLocation(FVector(0.f, 0.f, -88.f));
-			GetMesh()->SetRelativeScale3D(FVector(1.04f)); // 6'1" Bailey
-		}
+		// Ch28 pivot sits at the soles: capsule half-height 92.5 puts the shoes flush on the ground.
+		GetMesh()->SetRelativeLocation(FVector(0.f, 0.f, -92.5f));
+		GetMesh()->SetRelativeScale3D(FVector(1.04f)); // 6'1" Bailey
 		GetMesh()->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
 		if (RealHead) RealHead->SetVisibility(false);
 		if (BeanieMesh) BeanieMesh->SetVisibility(false);
@@ -522,8 +513,9 @@ void ABaileyCharacter::Tick(float DeltaTime)
 	GetCharacterMovement()->bOrientRotationToMovement = !bIsAiming;
 
 	float TargetFOV = bIsAiming ? 54.f : 78.f;
-	float TargetArm = bIsAiming ? 185.f : 340.f;
-	FVector TargetOffset = bIsAiming ? FVector(0.f, 68.f, 64.f) : FVector(0.f, 52.f, 68.f);
+	// Pulled back slightly so Bailey is framed head-to-toe (never cut off at the knees)
+	float TargetArm = bIsAiming ? 200.f : 440.f;
+	FVector TargetOffset = bIsAiming ? FVector(0.f, 68.f, 60.f) : FVector(0.f, 52.f, 50.f);
 	FollowCamera->FieldOfView = FMath::FInterpTo(FollowCamera->FieldOfView, TargetFOV, DeltaTime, 12.f);
 	CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, TargetArm, DeltaTime, 12.f);
 	CameraBoom->SocketOffset = FMath::VInterpTo(CameraBoom->SocketOffset, TargetOffset, DeltaTime, 12.f);

@@ -32,9 +32,20 @@ void AGTA7GameMode::BeginPlay()
 	{
 		if (APawn* P = PC->GetPawn())
 		{
-			P->SetActorLocation(FVector(-2780.f, 880.f, CityDeckZ + 120.f), false, nullptr, ETeleportType::TeleportPhysics);
-			P->SetActorRotation(FRotator(0.f, -20.f, 0.f));
-			PC->SetControlRotation(FRotator(-12.f, -20.f, 0.f));
+			if (CityActor && CityActor->IsSoulCityMap())
+			{
+				// Soul: City: stand Bailey on the map's own PlayerStart, grounded on the real street
+				const float Yaw = CityActor->GetSoulSpawnYaw();
+				P->SetActorLocation(CityActor->GetSoulSpawnLocation(), false, nullptr, ETeleportType::TeleportPhysics);
+				P->SetActorRotation(FRotator(0.f, Yaw, 0.f));
+				PC->SetControlRotation(FRotator(-8.f, Yaw, 0.f));
+			}
+			else
+			{
+				P->SetActorLocation(FVector(-2780.f, 880.f, CityDeckZ + 120.f), false, nullptr, ETeleportType::TeleportPhysics);
+				P->SetActorRotation(FRotator(0.f, -20.f, 0.f));
+				PC->SetControlRotation(FRotator(-12.f, -20.f, 0.f));
+			}
 		}
 	}
 

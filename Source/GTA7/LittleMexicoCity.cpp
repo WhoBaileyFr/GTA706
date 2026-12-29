@@ -22,6 +22,11 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Animation/AnimSequence.h"
+#include "GameFramework/PlayerStart.h"
+#include "Engine/Engine.h"
+#include "CollisionQueryParams.h"
+#include "Engine/OverlapResult.h"
+#include "CollisionShape.h"
 
 ALittleMexicoCity::ALittleMexicoCity()
 {
@@ -622,8 +627,255 @@ void ALittleMexicoCity::SpawnDistrictBuilding(int32 Index, const FVector& Center
 	BuildingFootprints.Add(FP);
 }
 
+// =====================================================================
+//  SOUL: CITY  (/Game/SoulCity/Maps/LV_Soul_Slum)
+//  Inside Epic's artist-built Soul: City map none of the procedural
+//  placeholder city (deck, roads, buildings, poles, trees, sky, sun, fog,
+//  post-process, living neighborhood, clutter) is spawned, so the real
+//  environment, lighting and atmosphere stay completely untouched.
+//  Only the story cast is placed: Malik, the red Ridgeback 441 and a handful
+//  of walking Mixamo locals, all snapped onto the real street surface.
+// =====================================================================
+bool ALittleMexicoCity::TraceSoulGround(const FVector& XY, float FromZ, float& OutZ) const
+{
+	UWorld* W = GetWorld();
+	if (!W) return false;
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(SoulGround), true);
+	Q.AddIgnoredActor(this);
+	const FVector Start(XY.X, XY.Y, FromZ);
+	const FVector End(XY.X, XY.Y, FromZ - 20000.f);
+	FHitResult Hit;
+	if (W->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Q) && Hit.bBlockingHit && !Hit.bStartPenetrating)
+	{
+		OutZ = Hit.ImpactPoint.Z;
+		return true;
+	}
+	if (W->LineTraceSingleByChannel(Hit, Start, End, ECC_WorldStatic, Q) && Hit.bBlockingHit && !Hit.bStartPenetrating)
+	{
+		OutZ = Hit.ImpactPoint.Z;
+		return true;
+	}
+	return false;
+}
+
+bool ALittleMexicoCity::IsSoulSpotClear(const FVector& FeetLoc, float Radius, float HalfHeight) const
+{
+	UWorld* W = GetWorld();
+	if (!W) return false;
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(SoulClear), false);
+	Q.AddIgnoredActor(this);
+	const FVector Center = FeetLoc + FVector(0.f, 0.f, HalfHeight + 8.f);
+	return !W->OverlapBlockingTestByChannel(Center, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(Radius, HalfHeight), Q);
+}
+
+USkeletalMeshComponent* ALittleMexicoCity::SpawnSoulPedestrian(int32 Index, int32 MeshIdx, const FVector& FeetLoc, const FVector& Dir, float Range, bool bIdle, const FString& Name)
+{
+	const TCHAR* MixamoPaths[3] = {
+		TEXT("/Game/LittleMexico/Mixamo/Ch33_nonPBR/Ch33_nonPBR.Ch33_nonPBR"),
+		TEXT("/Game/LittleMexico/Mixamo/Ch37_nonPBR/Ch37_nonPBR.Ch37_nonPBR"),
+		TEXT("/Game/LittleMexico/Mixamo/Ch28_nonPBR/Ch28_nonPBR.Ch28_nonPBR")
+	};
+	const TCHAR* MixamoKeys[3] = { TEXT("Ch33"), TEXT("Ch37"), TEXT("Ch28") };
+	const int32 M = MeshIdx % 3;
+	USkeletalMesh* MixMesh = LoadObject<USkeletalMesh>(nullptr, MixamoPaths[M]);
+	USkeletalMesh* UseMesh = MixMesh ? MixMesh : (MannyMesh ? MannyMesh : QuinnMesh);
+	if (!UseMesh) return nullptr;
+
+	USkeletalMeshComponent* Ped = NewObject<USkeletalMeshComponent>(this, *Name);
+	Ped->SetupAttachment(RootComponent);
+	Ped->SetSkeletalMesh(UseMesh);
+	if (MixMesh) Ped->EmptyOverrideMaterials(); // keep the full-color Mixamo textures
+	Ped->SetWorldLocation(FeetLoc);
+	const FVector FlatDir = Dir.GetSafeNormal2D();
+	// Idle characters face along Dir; walking Mixamo meshes face +Y, so offset by -90
+	const float FaceYaw = bIdle ? FlatDir.Rotation().Yaw : (FlatDir.Rotation().Yaw - 90.f);
+	Ped->SetWorldRotation(FRotator(0.f, FaceYaw, 0.f));
+	Ped->SetWorldScale3D(FVector(0.98f));
+	Ped->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Ped->SetCastShadow(true);
+	Ped->RegisterComponent();
+
+	if (MixMesh)
+	{
+		const FString AnimPath = bIdle
+			? FString::Printf(TEXT("/Game/LittleMexico/Mixamo/Anims/%s/Idle.Idle"), MixamoKeys[M])
+			: FString::Printf(TEXT("/Game/LittleMexico/Mixamo/Anims/%s/Walking.Walking"), MixamoKeys[M]);
+		if (UAnimSequence* A = LoadObject<UAnimSequence>(nullptr, *AnimPath))
+		{
+			Ped->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+			Ped->PlayAnimation(A, true);
+			Ped->TickAnimation(0.17f * (Index + 1), false);
+			Ped->RefreshBoneTransforms();
+		}
+	}
+
+	FGTA7Pedestrian Info;
+	Info.Body = Ped;
+	Info.BasePos = FeetLoc;
+	Info.WalkDir = FlatDir.IsNearlyZero() ? FVector(1.f, 0.f, 0.f) : FlatDir;
+	Info.WalkRange = Range;
+	Info.Speed = 95.f + (float)((Index * 7) % 31);
+	Info.bIdle = bIdle;
+	Pedestrians.Add(Info);
+	return Ped;
+}
+
+void ALittleMexicoCity::BuildSoulCityPopulation()
+{
+	UWorld* W = GetWorld();
+	if (!W) return;
+	Pedestrians.Empty();
+	ShopZones.Empty();
+	BuildingFootprints.Empty();
+
+	// 1. Bailey starts on the map's own PlayerStart, snapped down onto the real street surface.
+	FVector StartLoc(-3088.7f, 568.6f, 122.7f); // LV_Soul_Slum PlayerStart_1 (fallback if the actor is missing)
+	float StartYaw = 0.f;
+	TActorIterator<APlayerStart> StartIt(W);
+	if (StartIt)
+	{
+		StartLoc = StartIt->GetActorLocation();
+		StartYaw = StartIt->GetActorRotation().Yaw;
+	}
+	float GroundZ = StartLoc.Z - 92.f;
+	if (!TraceSoulGround(StartLoc, StartLoc.Z + 60.f, GroundZ))
+	{
+		TraceSoulGround(StartLoc, StartLoc.Z + 3000.f, GroundZ);
+	}
+	SoulSpawnLocation = FVector(StartLoc.X, StartLoc.Y, GroundZ + 92.5f + 3.f);
+	SoulSpawnYaw = StartYaw;
+	CityZ = GroundZ;
+	UE_LOG(LogTemp, Log, TEXT("SoulCity: PlayerStart %s ground %.1f -> Bailey spawn %s yaw %.1f"), *StartLoc.ToString(), GroundZ, *SoulSpawnLocation.ToString(), StartYaw);
+
+	const FVector Fwd = FRotator(0.f, StartYaw, 0.f).Vector();
+	const FVector Right = FRotator(0.f, StartYaw + 90.f, 0.f).Vector();
+	const FVector Base(StartLoc.X, StartLoc.Y, 0.f);
+
+	// Grounded, collision-free standing spot near an offset from the PlayerStart (same street level only)
+	auto FindSpot = [&](const FVector& Desired, float Radius, float HalfH, FVector& OutFeet) -> bool
+	{
+		const FVector Nudges[] = { FVector::ZeroVector, Right * 80.f, Right * -80.f, Fwd * 120.f, Fwd * -120.f, Right * 160.f, Right * -160.f, Fwd * 240.f, Fwd * -240.f };
+		for (const FVector& N : Nudges)
+		{
+			const FVector P = Desired + N;
+			float GZ = 0.f;
+			if (!TraceSoulGround(P, GroundZ + 220.f, GZ)) continue;
+			if (FMath::Abs(GZ - GroundZ) > 260.f) continue;
+			const FVector Feet(P.X, P.Y, GZ);
+			if (!IsSoulSpotClear(Feet, Radius, HalfH)) continue;
+			OutFeet = Feet;
+			return true;
+		}
+		return false;
+	};
+
+	// 2. Malik waiting just ahead of Bailey
+	{
+		FVector Feet;
+		if (FindSpot(Base + Fwd * 330.f + Right * 150.f, 40.f, 88.f, Feet))
+		{
+			const FVector ToBailey = (Base - FVector(Feet.X, Feet.Y, 0.f)).GetSafeNormal2D();
+			SpawnSoulPedestrian(0, 1, Feet + FVector(0.f, 0.f, 1.f), ToBailey, 0.f, true, TEXT("Malik_SoulCity"));
+			UE_LOG(LogTemp, Log, TEXT("SoulCity: Malik at %s"), *Feet.ToString());
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("SoulCity: no clear spot found for Malik"));
+		}
+	}
+
+	// 3. Red Ridgeback 441 parked along the street ahead of Bailey, clear of walls, poles and props
+	{
+		const FVector CarOffsets[] = {
+			Fwd * 1250.f + Right * -40.f, Fwd * 1100.f + Right * 60.f, Fwd * 1450.f + Right * -60.f,
+			Fwd * 950.f + Right * -120.f, Fwd * 1650.f, Fwd * 800.f + Right * 120.f,
+			Fwd * -900.f, Right * 700.f, Right * -700.f
+		};
+		bool bPlaced = false;
+		for (const FVector& Off : CarOffsets)
+		{
+			const FVector P = Base + Off;
+			float GZ = 0.f;
+			if (!TraceSoulGround(P, GroundZ + 220.f, GZ)) continue;
+			if (FMath::Abs(GZ - GroundZ) > 200.f) continue;
+			// Car collision box half-extents 230 x 102 x 68, bottom flush with the tires
+			const FVector Center(P.X, P.Y, GZ + 68.f + 8.f);
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(SoulCar), false);
+			Q.AddIgnoredActor(this);
+			const FQuat Rot = FRotator(0.f, StartYaw, 0.f).Quaternion();
+			const FCollisionShape CarShape = FCollisionShape::MakeBox(FVector(250.f, 120.f, 62.f));
+			if (W->OverlapBlockingTestByChannel(Center, Rot, ECC_WorldStatic, CarShape, Q)) continue;
+			if (W->OverlapBlockingTestByChannel(Center, Rot, ECC_WorldDynamic, CarShape, Q)) continue;
+			bool bFlat = true;
+			const FVector Corners[] = { Fwd * 220.f, Fwd * -220.f, Right * 100.f, Right * -100.f };
+			for (const FVector& Cnr : Corners)
+			{
+				float CZ = 0.f;
+				if (!TraceSoulGround(P + Cnr, GroundZ + 220.f, CZ) || FMath::Abs(CZ - GZ) > 30.f) { bFlat = false; break; }
+			}
+			if (!bFlat) continue;
+			FActorSpawnParameters SP;
+			SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			AGTA7Vehicle* Car = W->SpawnActor<AGTA7Vehicle>(AGTA7Vehicle::StaticClass(), FVector(P.X, P.Y, GZ + 70.f), FRotator(0.f, StartYaw, 0.f), SP);
+			if (Car)
+			{
+				Car->ConfigureStyle(EGTA7CarStyle::RidgebackSports, FLinearColor(0.82f, 0.08f, 0.07f, 1.f), TEXT("Ridgeback 441"), false);
+				UE_LOG(LogTemp, Log, TEXT("SoulCity: Ridgeback 441 at %s"), *Car->GetActorLocation().ToString());
+			}
+			bPlaced = true;
+			break;
+		}
+		if (!bPlaced) UE_LOG(LogTemp, Warning, TEXT("SoulCity: no clear spot found for the Ridgeback"));
+	}
+
+	// 4. Walking Mixamo locals (Ch33 / Ch37 / Ch28) on the street around Bailey
+	{
+		struct FSoulPed { FVector Off; float DirSign; float Range; int32 Mesh; };
+		const FSoulPed Peds[] = {
+			{ Fwd * 520.f  + Right * -170.f,  1.f, 420.f, 0 },
+			{ Fwd * 820.f  + Right *  190.f, -1.f, 420.f, 1 },
+			{ Fwd * 1500.f + Right *  180.f,  1.f, 500.f, 2 },
+			{ Fwd * 1900.f + Right * -180.f, -1.f, 500.f, 0 },
+			{ Fwd * -420.f + Right *  160.f,  1.f, 300.f, 1 },
+			{ Fwd * 2300.f + Right *  150.f, -1.f, 500.f, 2 },
+		};
+		int32 Count = 0;
+		for (int32 i = 0; i < UE_ARRAY_COUNT(Peds); ++i)
+		{
+			FVector Feet;
+			if (!FindSpot(Base + Peds[i].Off, 38.f, 86.f, Feet)) continue;
+			SpawnSoulPedestrian(i + 1, Peds[i].Mesh, Feet + FVector(0.f, 0.f, 1.f), Fwd * Peds[i].DirSign, Peds[i].Range, false, FString::Printf(TEXT("SoulPed_%d"), i));
+			++Count;
+		}
+		UE_LOG(LogTemp, Log, TEXT("SoulCity: %d walking locals placed"), Count);
+	}
+
+	// 5. Mission waypoint beacon (hidden until a mission shows it)
+	BeaconPillar = NewObject<UStaticMeshComponent>(this, TEXT("MissionBeacon"));
+	BeaconPillar->SetupAttachment(RootComponent);
+	if (CylMesh) BeaconPillar->SetStaticMesh(CylMesh);
+	BeaconPillar->SetWorldScale3D(FVector(1.1f, 1.1f, 18.f));
+	BeaconPillar->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	BeaconPillar->SetCastShadow(false);
+	BeaconPillar->RegisterComponent();
+	if (BaseMat)
+	{
+		UMaterialInstanceDynamic* BM = UMaterialInstanceDynamic::Create(BaseMat, this);
+		BM->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.0f, 0.76f, 0.14f, 1.f));
+		BeaconPillar->SetMaterial(0, BM);
+	}
+	BeaconPillar->SetVisibility(false);
+}
+
 void ALittleMexicoCity::BuildCity(float BaseZ)
 {
+	bSoulCityMap = GetWorld() && GetWorld()->GetMapName().Contains(TEXT("Soul"));
+	if (bSoulCityMap)
+	{
+		CityZ = BaseZ;
+		BuildSoulCityPopulation();
+		return;
+	}
 	CityZ = BaseZ;
 	DynamicLightCount = 0;
 	RealBuildingCount = 0;
@@ -1262,9 +1514,32 @@ void ALittleMexicoCity::Tick(float DeltaTime)
 		{
 			P.WalkDir *= -1.f;
 		}
-		Loc.X = FMath::Clamp(Loc.X, -13500.f, 13500.f);
-		Loc.Y = FMath::Clamp(Loc.Y, -12500.f, 12500.f);
-		Loc.Z = CityZ + 20.f; // feet flush on sidewalk top
+		if (bSoulCityMap)
+		{
+			// Walk the real Soul: City street: follow the ground, turn back at walls and ledges
+			const FVector Cur = P.Body->GetComponentLocation();
+			if (FVector::Dist2D(Loc, SoulSpawnLocation) > 4500.f)
+			{
+				P.WalkDir *= -1.f;
+				Loc = Cur;
+			}
+			float GZ = 0.f;
+			if (TraceSoulGround(Loc, Cur.Z + 120.f, GZ) && FMath::Abs(GZ + 1.f - Cur.Z) < 60.f)
+			{
+				Loc.Z = GZ + 1.f;
+			}
+			else
+			{
+				P.WalkDir *= -1.f;
+				Loc = Cur;
+			}
+		}
+		else
+		{
+			Loc.X = FMath::Clamp(Loc.X, -13500.f, 13500.f);
+			Loc.Y = FMath::Clamp(Loc.Y, -12500.f, 12500.f);
+			Loc.Z = CityZ + 20.f; // feet flush on sidewalk top
+		}
 		P.Body->SetWorldLocation(Loc);
 		float FaceYaw = P.WalkDir.Rotation().Yaw - 90.f;
 		P.Body->SetWorldRotation(FRotator(0.f, FaceYaw, 0.f));

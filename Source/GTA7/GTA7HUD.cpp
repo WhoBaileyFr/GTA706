@@ -182,11 +182,26 @@ void AGTA7HUD::DrawTitleScreen(float W, float H)
 		bClicked = PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
 	}
 
+	// Mouse hover only takes over after the cursor actually moves, so a cursor left resting
+	// over "Quit Game" at launch never highlights it and a stray click can never quit.
+	if (!bTitleMouseInit) { bTitleMouseInit = true; TitleMouseStartX = MouseX; TitleMouseStartY = MouseY; }
+	if (FMath::Abs(MouseX - TitleMouseStartX) > 3.f || FMath::Abs(MouseY - TitleMouseStartY) > 3.f) bTitleMouseMoved = true;
+	if (PC && !GM->bShowControlsOverlay)
+	{
+		if (PC->WasInputKeyJustPressed(EKeys::Down) || PC->WasInputKeyJustPressed(EKeys::S)) TitleSelectedIndex = (TitleSelectedIndex + 1) % 4;
+		if (PC->WasInputKeyJustPressed(EKeys::Up) || PC->WasInputKeyJustPressed(EKeys::W)) TitleSelectedIndex = (TitleSelectedIndex + 3) % 4;
+	}
+	int32 TitleItemIndex = 0;
+	int32 TitleActivate = -1;
+
 	auto DrawVIItem = [&](float Y, const FString& Label) -> bool {
 		const float X = 16.f;
 		const float IW = SideW - 32.f;
 		const float IH = 44.f;
-		const bool bHov = (MouseX >= X && MouseX <= X + IW && MouseY >= Y && MouseY <= Y + IH);
+		const int32 MyIndex = TitleItemIndex++;
+		const bool bMouseHov = bTitleMouseMoved && (MouseX >= X && MouseX <= X + IW && MouseY >= Y && MouseY <= Y + IH);
+		if (bMouseHov) TitleSelectedIndex = MyIndex;
+		const bool bHov = bMouseHov || (!bTitleMouseMoved && TitleSelectedIndex == MyIndex) || (bTitleMouseMoved && TitleSelectedIndex == MyIndex && !(MouseX >= X && MouseX <= SideW));
 		if (bHov)
 		{
 			for (int32 s = 0; s < 8; ++s)
@@ -197,15 +212,16 @@ void AGTA7HUD::DrawTitleScreen(float W, float H)
 			DrawRect(VicePink, X, Y, 4.f, IH);
 		}
 		DrawText(Label, bHov ? FLinearColor(0.06f, 0.07f, 0.11f, 1.f) : FLinearColor(0.92f, 0.94f, 0.98f, 1.f), X + 22.f, Y + 12.f, Font, 1.15f);
-		return bHov && bClicked;
+		if (bMouseHov && bClicked) TitleActivate = MyIndex;
+		return false;
 	};
 
 	float Y = 148.f;
 	const float Step = 50.f;
-	if (DrawVIItem(Y, TEXT("Play Story")))  { GM->bShowControlsOverlay = false; GM->StartStoryMode(); } Y += Step;
-	if (DrawVIItem(Y, TEXT("Free Roam")))   { GM->bShowControlsOverlay = false; GM->StartFreeRoam(); } Y += Step;
-	if (DrawVIItem(Y, TEXT("Controls")))    { GM->bShowControlsOverlay = !GM->bShowControlsOverlay; } Y += Step;
-	if (DrawVIItem(Y, TEXT("Quit Game")))   { GM->QuitGame(); }
+	DrawVIItem(Y, TEXT("Play Story")); Y += Step;
+	DrawVIItem(Y, TEXT("Free Roam")); Y += Step;
+	DrawVIItem(Y, TEXT("Controls")); Y += Step;
+	DrawVIItem(Y, TEXT("Quit Game"));
 
 	// Right-aligned GTA VI Title / Edition column (matches Pause Menu right side!)
 	const float RightEdge = W - 48.f;
@@ -233,9 +249,17 @@ void AGTA7HUD::DrawTitleScreen(float W, float H)
 		DrawControlsCard(W, H);
 	}
 
-	if (PC && PC->WasInputKeyJustPressed(EKeys::Enter))
+	if (PC && !GM->bShowControlsOverlay && PC->WasInputKeyJustPressed(EKeys::Enter))
 	{
-		GM->StartStoryMode();
+		TitleActivate = TitleSelectedIndex;
+	}
+	switch (TitleActivate)
+	{
+	case 0: GM->bShowControlsOverlay = false; GM->StartStoryMode(); break;
+	case 1: GM->bShowControlsOverlay = false; GM->StartFreeRoam(); break;
+	case 2: GM->bShowControlsOverlay = !GM->bShowControlsOverlay; break;
+	case 3: GM->QuitGame(); break;
+	default: break;
 	}
 }
 
@@ -574,6 +598,7 @@ void AGTA7HUD::DrawMinimap(float W, float H)
 
 		const float DistM = FVector::Dist2D(PLoc, GM->CurrentWaypoint) / 100.f;
 		const FString DistStr = (DistM >= 400.f) ? FString::Printf(TEXT("%.2f mi"), DistM / 1609.34f) : FString::Printf(TEXT("%d m"), FMath::RoundToInt(DistM));
+		DrawText(DistStr, FLinearColor(0.f, 0.f, 0.f, 0.75f), MX + 9.5f, MY + 7.5f, SmallFont, 0.95f);
 		DrawText(DistStr, FLinearColor(0.96f, 0.97f, 1.f, 0.92f), MX + 8.f, MY + 6.f, SmallFont, 0.95f);
 	}
 
@@ -606,7 +631,7 @@ void AGTA7HUD::DrawWeaponWheel(float W, float H)
 	UFont* SmallFont = GEngine ? GEngine->GetSmallFont() : Font;
 
 	// Frosted dark vignette backdrop
-	DrawRect(FLinearColor(0.05f, 0.06f, 0.10f, 0.56f), 0.f, 0.f, W, H);
+	DrawRect(FLinearColor(0.03f, 0.04f, 0.07f, 0.70f), 0.f, 0.f, W, H);
 
 	const FLinearColor VicePink(0.95f, 0.34f, 0.62f, 1.f);
 	const float CX = W * 0.5f;
@@ -625,7 +650,7 @@ void AGTA7HUD::DrawWeaponWheel(float W, float H)
 		{ TEXT("UNARMED"),          TEXT("MELEE"),      TEXT("5"), -1 }, // Right
 		{ TEXT("BODY ARMOR"),       TEXT("GEAR"),       TEXT("6"), -2 }, // Bottom-Right
 		{ TEXT("MEDKIT"),           TEXT("HEALTH"),     TEXT("7"), -3 }, // Bottom
-		{ TEXT("EMPTY"),            TEXT("SLOT"),       TEXT(""),  -9 }, // Bottom-Left
+		{ TEXT("COMBAT KNIFE"),     TEXT("MELEE"),      TEXT("8"), -4 }, // Bottom-Left
 		{ TEXT("TACTICAL SHOTGUN"), TEXT("SHOTGUN"),    TEXT("4"), 3 }, // Left
 		{ TEXT("CARBINE RIFLE"),    TEXT("ASSAULT"),    TEXT("3"), 2 }, // Top-Left
 	};
@@ -659,8 +684,9 @@ void AGTA7HUD::DrawWeaponWheel(float W, float H)
 		if (bHov) WheelSelectedSlot = i;
 		const bool bSel = (WheelSelectedSlot == i);
 
-		// Frosted glass card + crisp white/pink active highlight
-		DrawRect(bSel ? FLinearColor(0.88f, 0.90f, 0.95f, 0.28f) : FLinearColor(0.14f, 0.16f, 0.22f, 0.62f), SX, SY, SlotW, SlotH);
+		// Solid dark frosted-glass card (high opacity for legibility) + crisp white/pink active highlight
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f), SX + 3.f, SY + 3.f, SlotW, SlotH);
+		DrawRect(bSel ? FLinearColor(0.30f, 0.32f, 0.40f, 0.96f) : FLinearColor(0.07f, 0.08f, 0.12f, 0.92f), SX, SY, SlotW, SlotH);
 		const FLinearColor Border = bSel ? FLinearColor::White : FLinearColor(1.f, 1.f, 1.f, 0.22f);
 		DrawRect(Border, SX, SY, SlotW, bSel ? 2.f : 1.f);
 		DrawRect(Border, SX, SY + SlotH - (bSel ? 2.f : 1.f), SlotW, bSel ? 2.f : 1.f);
@@ -668,12 +694,8 @@ void AGTA7HUD::DrawWeaponWheel(float W, float H)
 		DrawRect(Border, SX + SlotW - (bSel ? 2.f : 1.f), SY, bSel ? 2.f : 1.f, SlotH);
 		if (bSel) DrawRect(VicePink, SX + 18.f, SY + 2.f, SlotW - 36.f, 3.f);
 
-		if (Slots[i].WeaponIdx == -9)
 		{
-			DrawText(TEXT("+"), FLinearColor(1.f, 1.f, 1.f, 0.45f), SX + SlotW * 0.5f - 4.f, SY + 22.f, Font, 1.1f);
-		}
-		else
-		{
+			DrawText(Slots[i].Name, FLinearColor::Black, SX + 9.f, SY + 19.f, SmallFont, 0.85f);
 			DrawText(Slots[i].Name, FLinearColor::White, SX + 8.f, SY + 18.f, SmallFont, 0.85f);
 			if (Slots[i].KeyHint[0] != 0)
 			{
@@ -757,7 +779,9 @@ void AGTA7HUD::DrawGameplayHUD(float W, float H)
 		const float BX = 26.f;
 		const float BY = 66.f;
 		DrawRect(FLinearColor(0.95f, 0.34f, 0.62f, 1.f), BX, BY + 2.f, 2.f, 34.f);
+		DrawText(GM->GetMissionCode() + TEXT("  \u2022  ") + GM->GetMissionDisplayTitle().ToUpper(), FLinearColor(0.f, 0.f, 0.f, 0.75f), BX + 10.f + 1.5f, BY + 1.5f, MedFont, 0.90f);
 		DrawText(GM->GetMissionCode() + TEXT("  \u2022  ") + GM->GetMissionDisplayTitle().ToUpper(), LMUI::White, BX + 10.f, BY, MedFont, 0.90f);
+		DrawText(GM->ObjectiveTitle, FLinearColor(0.f, 0.f, 0.f, 0.75f), BX + 10.f + 1.5f, BY + 18.f + 1.5f, SmallFont, 0.90f);
 		DrawText(GM->ObjectiveTitle, FLinearColor(0.88f, 0.90f, 0.96f, 0.88f), BX + 10.f, BY + 18.f, SmallFont, 0.90f);
 	}
 
@@ -781,6 +805,7 @@ void AGTA7HUD::DrawGameplayHUD(float W, float H)
 		float TW = 0.f, TH = 0.f;
 		GetTextSize(CashText, TW, TH, BigFont, 1.45f);
 		DrawText(CashText, LMUI::A(FLinearColor::Black, 0.55f), W - 30.f - TW + 1.5f, 19.5f, BigFont, 1.45f);
+		DrawText(CashText, FLinearColor(0.f, 0.f, 0.f, 0.75f), W - 30.f - TW + 1.5f, 18.f + 1.5f, BigFont, 1.45f);
 		DrawText(CashText, LMUI::CashGreen, W - 30.f - TW, 18.f, BigFont, 1.45f);
 
 		ABaileyCharacter* Bailey = Cast<ABaileyCharacter>(P);
@@ -794,6 +819,7 @@ void AGTA7HUD::DrawGameplayHUD(float W, float H)
 			float WW = 0.f, WH = 0.f;
 			GetTextSize(Wpn, WW, WH, MedFont, 0.95f);
 			DrawText(Wpn, LMUI::A(FLinearColor::Black, 0.55f), W - 30.f - WW + 1.f, 55.f, MedFont, 0.95f);
+			DrawText(Wpn, FLinearColor(0.f, 0.f, 0.f, 0.75f), W - 31.f - WW + 1.5f, 54.f + 1.5f, MedFont, 0.95f);
 			DrawText(Wpn, LMUI::A(LMUI::White, 0.92f), W - 31.f - WW, 54.f, MedFont, 0.95f);
 		}
 
@@ -820,6 +846,7 @@ void AGTA7HUD::DrawGameplayHUD(float W, float H)
 				float PW = 0.f, PH = 0.f;
 				GetTextSize(Prompt, PW, PH, MedFont, 0.9f);
 				DrawRect(LMUI::A(LMUI::Obsidian, 0.65f), W - PW - 54.f, H - 58.f, PW + 28.f, 30.f);
+				DrawText(Prompt, FLinearColor(0.f, 0.f, 0.f, 0.75f), W - PW - 40.f + 1.5f, H - 51.f + 1.5f, MedFont, 0.9f);
 				DrawText(Prompt, LMUI::A(LMUI::White, 0.92f), W - PW - 40.f, H - 51.f, MedFont, 0.9f);
 			}
 		}
@@ -828,11 +855,14 @@ void AGTA7HUD::DrawGameplayHUD(float W, float H)
 			const FString Spd = FString::Printf(TEXT("%d"), FMath::RoundToInt(Car->GetSpeedMPH()));
 			float SW = 0.f, SH = 0.f;
 			GetTextSize(Spd, SW, SH, BigFont, 1.6f);
+			DrawText(Spd, FLinearColor(0.f, 0.f, 0.f, 0.75f), W - 78.f - SW + 1.5f, H - 70.f + 1.5f, BigFont, 1.6f);
 			DrawText(Spd, LMUI::White, W - 78.f - SW, H - 70.f, BigFont, 1.6f);
+			DrawText(TEXT("MPH"), FLinearColor(0.f, 0.f, 0.f, 0.75f), W - 70.f + 1.5f, H - 56.f + 1.5f, MedFont, 0.8f);
 			DrawText(TEXT("MPH"), LMUI::Muted, W - 70.f, H - 56.f, MedFont, 0.8f);
 			const FString CarLine = Car->GetVehicleName() + TEXT("   \u2022   F / E Exit");
 			float CW = 0.f, CH = 0.f;
 			GetTextSize(CarLine, CW, CH, SmallFont, 1.0f);
+			DrawText(CarLine, FLinearColor(0.f, 0.f, 0.f, 0.75f), W - 30.f - CW + 1.5f, H - 32.f + 1.5f, SmallFont, 1.0f);
 			DrawText(CarLine, LMUI::A(LMUI::White, 0.75f), W - 30.f - CW, H - 32.f, SmallFont, 1.0f);
 		}
 	}
@@ -846,9 +876,11 @@ void AGTA7HUD::DrawGameplayHUD(float W, float H)
 		GetTextSize(GM->MissionPassedTitle, TW, TH, BigFont, 2.2f);
 		DrawRect(LMUI::A(LMUI::Obsidian, 0.55f * Fade), (W - TW) * 0.5f - 60.f, CY - 14.f, TW + 120.f, 96.f);
 		DrawRect(LMUI::A(LMUI::Gold, Fade), (W - TW) * 0.5f - 60.f, CY - 14.f, TW + 120.f, 2.f);
+		DrawText(GM->MissionPassedTitle, FLinearColor(0.f, 0.f, 0.f, 0.75f), (W - TW) * 0.5f + 1.5f, CY + 1.5f, BigFont, 2.2f);
 		DrawText(GM->MissionPassedTitle, LMUI::A(LMUI::Gold, Fade), (W - TW) * 0.5f, CY, BigFont, 2.2f);
 		float SW = 0.f, SH = 0.f;
 		GetTextSize(GM->MissionPassedSub, SW, SH, MedFont, 1.05f);
+		DrawText(GM->MissionPassedSub, FLinearColor(0.f, 0.f, 0.f, 0.75f), (W - SW) * 0.5f + 1.5f, CY + 52.f + 1.5f, MedFont, 1.05f);
 		DrawText(GM->MissionPassedSub, LMUI::A(LMUI::White, Fade), (W - SW) * 0.5f, CY + 52.f, MedFont, 1.05f);
 	}
 
@@ -864,6 +896,7 @@ void AGTA7HUD::DrawGameplayHUD(float W, float H)
 		const float PW = FMath::Min(TW + 36.f, FMath::Max(MaxW, 300.f));
 		const float PY = StackBottom - 34.f;
 		DrawRect(LMUI::A(FLinearColor::Black, 0.65f), (W - PW) * 0.5f, PY, PW, 34.f);
+		DrawText(Line, FLinearColor(0.f, 0.f, 0.f, 0.75f), (W - FMath::Min(TW, PW - 20.f)) * 0.5f + 1.5f, PY + 8.f + 1.5f, MedFont, 1.0f);
 		DrawText(Line, LMUI::White, (W - FMath::Min(TW, PW - 20.f)) * 0.5f, PY + 8.f, MedFont, 1.0f);
 		StackBottom = PY - 10.f;
 	}
@@ -903,6 +936,7 @@ void AGTA7HUD::DrawGameplayHUD(float W, float H)
 			const float PY = StackBottom - 32.f;
 			DrawRect(LMUI::A(LMUI::Obsidian, 0.72f), (W - PW) * 0.5f, PY, PW, 32.f);
 			DrawRect(LMUI::Gold, (W - PW) * 0.5f, PY, 2.f, 32.f);
+			DrawText(Prompt, FLinearColor(0.f, 0.f, 0.f, 0.75f), (W - TW) * 0.5f + 1.5f, PY + 8.f + 1.5f, MedFont, 0.95f);
 			DrawText(Prompt, LMUI::A(LMUI::White, 0.95f), (W - TW) * 0.5f, PY + 8.f, MedFont, 0.95f);
 			StackBottom = PY - 8.f;
 		}
@@ -914,6 +948,7 @@ void AGTA7HUD::DrawGameplayHUD(float W, float H)
 			const float PW = TW + 36.f;
 			const float PY = StackBottom - 30.f;
 			DrawRect(LMUI::A(LMUI::Obsidian, 0.72f), (W - PW) * 0.5f, PY, PW, 30.f);
+			DrawText(Line, FLinearColor(0.f, 0.f, 0.f, 0.75f), (W - TW) * 0.5f + 1.5f, PY + 7.f + 1.5f, MedFont, 0.95f);
 			DrawText(Line, LMUI::CashGreen, (W - TW) * 0.5f, PY + 7.f, MedFont, 0.95f);
 		}
 	}
@@ -937,6 +972,12 @@ void AGTA7HUD::DrawHUD()
 	const float H = Canvas->SizeY;
 
 	if (GM->GameStateMode == EGTA7State::TitleScreen)      DrawTitleScreen(W, H);
-	else if (GM->GameStateMode == EGTA7State::Paused)      DrawPauseMenu(W, H);
-	else                                                   DrawGameplayHUD(W, H);
+	else
+	{
+		bTitleMouseMoved = false;
+		bTitleMouseInit = false;
+		TitleSelectedIndex = 0;
+		if (GM->GameStateMode == EGTA7State::Paused) DrawPauseMenu(W, H);
+		else                                         DrawGameplayHUD(W, H);
+	}
 }

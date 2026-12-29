@@ -77,6 +77,9 @@ public:
 	virtual void Tick(float DeltaTime) override;
 
 	void BuildCity(float BaseZ);
+	bool IsSoulCityMap() const { return bSoulCityMap; }
+	FVector GetSoulSpawnLocation() const { return SoulSpawnLocation; }
+	float GetSoulSpawnYaw() const { return SoulSpawnYaw; }
 	void SetMissionBeacon(const FVector& WorldPos, bool bVisible);
 	void TriggerPedestriansFlee(const FVector& ShotOrigin);
 
@@ -92,6 +95,9 @@ public:
 	static constexpr float GarageDriveRadius = 1500.f;
 
 	float CityZ = 1500.f;
+	bool bSoulCityMap = false;
+	FVector SoulSpawnLocation = FVector::ZeroVector;
+	float SoulSpawnYaw = 0.f;
 
 	UPROPERTY()
 	UStaticMeshComponent* BeaconPillar = nullptr;
@@ -108,6 +114,10 @@ public:
 	int32 DynamicLightCount = 0;
 
 private:
+	bool TraceSoulGround(const FVector& XY, float FromZ, float& OutZ) const;
+	bool IsSoulSpotClear(const FVector& FeetLoc, float Radius, float HalfHeight) const;
+	void BuildSoulCityPopulation();
+	USkeletalMeshComponent* SpawnSoulPedestrian(int32 Index, int32 MeshIdx, const FVector& FeetLoc, const FVector& Dir, float Range, bool bIdle, const FString& Name);
 	UStaticMesh* CubeMesh = nullptr;
 	UStaticMesh* CylMesh = nullptr;
 	UStaticMesh* SphereMesh = nullptr;

@@ -17,6 +17,11 @@ private:
 	bool bShowMissionLog = false;
 	bool bShowWeaponWheel = false;
 	int32 WheelSelectedSlot = 0;
+	int32 TitleSelectedIndex = 0;      // Play Story highlighted by default
+	bool bTitleMouseMoved = false;     // hover only counts after the mouse actually moves
+	bool bTitleMouseInit = false;
+	float TitleMouseStartX = 0.f;
+	float TitleMouseStartY = 0.f;
 
 	bool IsHovered(float X, float Y, float W, float H) const;
 	bool DrawMenuRow(float X, float Y, float W, float H, const FString& Label, float Scale);
