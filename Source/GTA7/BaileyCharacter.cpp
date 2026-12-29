@@ -229,14 +229,28 @@ void ABaileyCharacter::BeginPlay()
 		}
 	}
 
-	// Swap in real photorealistic Mixamo human character (real face, skin, hair & textured clothes!)
-	if (USkeletalMesh* MixamoBailey = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/LittleMexico/Mixamo/Ch28_nonPBR/Ch28_nonPBR.Ch28_nonPBR")))
+	// Prefer Humanoit Bailey (rigged PBR: beanie, hoodie, moto jacket, cargo jeans, high-tops).
+	// Imported onto the Ch28 Mixamo skeleton, with joint names stripped to Hips/Head/RightHand.
+	USkeletalMesh* HumanoitBailey = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/LittleMexico/Characters/BaileyHumanoit/Fitted_body.Fitted_body"));
+	USkeletalMesh* MixamoBailey = HumanoitBailey ? HumanoitBailey : LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/LittleMexico/Mixamo/Ch28_nonPBR/Ch28_nonPBR.Ch28_nonPBR"));
+	const bool bHumanoitBailey = (HumanoitBailey != nullptr);
+	if (MixamoBailey)
 	{
 		GetMesh()->SetSkeletalMesh(MixamoBailey);
 		GetMesh()->EmptyOverrideMaterials();
-		GetMesh()->SetRelativeLocation(FVector(0.f, 0.f, -88.f));
+		if (bHumanoitBailey)
+		{
+			// Mesh bounds run about -2.8..191.5 cm. Scale to ~6'1" and plant the soles on the capsule bottom.
+			const float HumanoitScale = 0.96f;
+			GetMesh()->SetRelativeScale3D(FVector(HumanoitScale));
+			GetMesh()->SetRelativeLocation(FVector(0.f, 0.f, -92.5f - (-2.83f * HumanoitScale)));
+		}
+		else
+		{
+			GetMesh()->SetRelativeLocation(FVector(0.f, 0.f, -88.f));
+			GetMesh()->SetRelativeScale3D(FVector(1.04f)); // 6'1" Bailey
+		}
 		GetMesh()->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
-		GetMesh()->SetRelativeScale3D(FVector(1.04f)); // 6'1" Bailey
 		if (RealHead) RealHead->SetVisibility(false);
 		if (BeanieMesh) BeanieMesh->SetVisibility(false);
 		if (SneakerL) SneakerL->SetVisibility(false);
@@ -272,6 +286,22 @@ void ABaileyCharacter::BeginPlay()
 			BeanieMesh->SetRelativeScale3D(FVector(0.24f, 0.17f, 0.24f));
 			BeanieMesh->SetHiddenInGame(true);
 			BeanieMesh->SetVisibility(false);
+		}
+		// Humanoit hair cards imported as a static mesh already placed in character space.
+		// Parent to the mesh component (not the Head bone) so the baked placement stays aligned.
+		if (bHumanoitBailey)
+		{
+			if (UStaticMesh* HairCards = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LittleMexico/Characters/BaileyHumanoit/Baked_hair_cards.Baked_hair_cards")))
+			{
+				UStaticMeshComponent* HairComp = NewObject<UStaticMeshComponent>(this, TEXT("BaileyHairCards"));
+				HairComp->SetStaticMesh(HairCards);
+				HairComp->SetupAttachment(GetMesh());
+				HairComp->SetRelativeLocation(FVector::ZeroVector);
+				HairComp->SetRelativeRotation(FRotator::ZeroRotator);
+				HairComp->SetRelativeScale3D(FVector(1.f));
+				HairComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				HairComp->RegisterComponent();
+			}
 		}
 	}
 }
