@@ -1,0 +1,32 @@
+# Unreal Engine 5.9 generated & cache folders
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+Build/
+.vs/
+.vscode/
+.idea/
+*.xcodeproj
+*.xcworkspace
+*.sln
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+
+# Large binary archives & raw downloaded packs (kept locally / LFS)
+*.zip
+*.fbx
+AAACityPack/
+Mixamo/
+Content/LittleMexico/Mixamo/
+Content/LittleMexico/AAAProps/
+Content/LittleMexico/CleanModels/
+Content/LittleMexico/Realism/
+Content/LittleMexico/LivingWorld/
+Content/LittleMexico/Materials/Textures_*
+
+# macOS
+.DS_Store
