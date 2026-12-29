@@ -172,7 +172,7 @@ void AGTA7HUD::DrawTitleScreen(float W, float H)
 	if (PC)
 	{
 		PC->GetMousePosition(MouseX, MouseY);
-		bClicked = PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
+		bClicked = PC->WasInputKeyJustReleased(EKeys::LeftMouseButton);
 	}
 
 	auto DrawVIItem = [&](float Y, const FString& Label) -> bool {
@@ -393,7 +393,7 @@ void AGTA7HUD::DrawPauseMenu(float W, float H)
 	if (PC)
 	{
 		PC->GetMousePosition(MouseX, MouseY);
-		bClicked = PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
+		bClicked = PC->WasInputKeyJustReleased(EKeys::LeftMouseButton);
 	}
 
 	auto DrawVIItem = [&](float Y, const FString& Label) -> bool {
@@ -621,7 +621,7 @@ void AGTA7HUD::DrawWeaponWheel(float W, float H)
 	if (PC)
 	{
 		PC->GetMousePosition(MouseX, MouseY);
-		bClicked = PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
+		bClicked = PC->WasInputKeyJustReleased(EKeys::LeftMouseButton);
 	}
 
 	const float RadiusX = 195.f;

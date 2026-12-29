@@ -487,7 +487,7 @@ void ABaileyCharacter::Tick(float DeltaTime)
 	if (PC->IsInputKeyDown(EKeys::Right)) AddControllerYawInput( 110.f * DeltaTime);
 
 	// Aiming (Right-Click or Q)
-	bIsAiming = PC->IsInputKeyDown(EKeys::RightMouseButton) || PC->IsInputKeyDown(EKeys::Q);
+	bIsAiming = PC->IsInputKeyDown(EKeys::RightMouseButton);
 	bUseControllerRotationYaw = bIsAiming;
 	GetCharacterMovement()->bOrientRotationToMovement = !bIsAiming;
 
