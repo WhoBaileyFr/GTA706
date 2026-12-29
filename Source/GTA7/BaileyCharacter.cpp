@@ -270,8 +270,8 @@ void ABaileyCharacter::BeginPlay()
 			BeanieMesh->SetRelativeLocation(FVector(0.f, 15.5f, 2.5f));
 			BeanieMesh->SetRelativeRotation(FRotator::ZeroRotator);
 			BeanieMesh->SetRelativeScale3D(FVector(0.24f, 0.17f, 0.24f));
-			BeanieMesh->SetHiddenInGame(false);
-			BeanieMesh->SetVisibility(true);
+			BeanieMesh->SetHiddenInGame(true);
+			BeanieMesh->SetVisibility(false);
 		}
 	}
 }

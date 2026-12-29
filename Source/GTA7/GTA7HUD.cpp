@@ -172,6 +172,13 @@ void AGTA7HUD::DrawTitleScreen(float W, float H)
 	if (PC)
 	{
 		PC->GetMousePosition(MouseX, MouseY);
+		int32 VPX = 0, VPY = 0;
+		PC->GetViewportSize(VPX, VPY);
+		if (VPX > 0 && VPY > 0)
+		{
+			MouseX *= (W / (float)VPX);
+			MouseY *= (H / (float)VPY);
+		}
 		bClicked = PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
 	}
 
@@ -393,6 +400,13 @@ void AGTA7HUD::DrawPauseMenu(float W, float H)
 	if (PC)
 	{
 		PC->GetMousePosition(MouseX, MouseY);
+		int32 VPX = 0, VPY = 0;
+		PC->GetViewportSize(VPX, VPY);
+		if (VPX > 0 && VPY > 0)
+		{
+			MouseX *= (W / (float)VPX);
+			MouseY *= (H / (float)VPY);
+		}
 		bClicked = PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
 	}
 
@@ -621,6 +635,13 @@ void AGTA7HUD::DrawWeaponWheel(float W, float H)
 	if (PC)
 	{
 		PC->GetMousePosition(MouseX, MouseY);
+		int32 VPX = 0, VPY = 0;
+		PC->GetViewportSize(VPX, VPY);
+		if (VPX > 0 && VPY > 0)
+		{
+			MouseX *= (W / (float)VPX);
+			MouseY *= (H / (float)VPY);
+		}
 		bClicked = PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
 	}
 
