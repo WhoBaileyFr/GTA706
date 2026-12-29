@@ -172,7 +172,7 @@ void AGTA7HUD::DrawTitleScreen(float W, float H)
 	if (PC)
 	{
 		PC->GetMousePosition(MouseX, MouseY);
-		bClicked = PC->WasInputKeyJustReleased(EKeys::LeftMouseButton);
+		bClicked = PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
 	}
 
 	auto DrawVIItem = [&](float Y, const FString& Label) -> bool {
@@ -393,7 +393,7 @@ void AGTA7HUD::DrawPauseMenu(float W, float H)
 	if (PC)
 	{
 		PC->GetMousePosition(MouseX, MouseY);
-		bClicked = PC->WasInputKeyJustReleased(EKeys::LeftMouseButton);
+		bClicked = PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
 	}
 
 	auto DrawVIItem = [&](float Y, const FString& Label) -> bool {
@@ -621,7 +621,7 @@ void AGTA7HUD::DrawWeaponWheel(float W, float H)
 	if (PC)
 	{
 		PC->GetMousePosition(MouseX, MouseY);
-		bClicked = PC->WasInputKeyJustReleased(EKeys::LeftMouseButton);
+		bClicked = PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
 	}
 
 	const float RadiusX = 195.f;
@@ -718,6 +718,7 @@ void AGTA7HUD::DrawGameplayHUD(float W, float H)
 		const float AR = BaileyV ? FMath::Clamp(BaileyV->Armor / 100.f, 0.f, 1.f) : 0.f;
 		const float BX = 26.f;
 		const float BW = 128.f;
+		DrawRect(FLinearColor(0.05f, 0.06f, 0.10f, 0.52f), 18.f, 14.f, 148.f, 48.f);
 		// Health (Vice Pink)
 		DrawRect(FLinearColor(0.08f, 0.10f, 0.15f, 0.62f), BX, 22.f, BW, 7.f);
 		DrawRect(FLinearColor(0.95f, 0.44f, 0.68f, 0.96f), BX, 22.f, BW * HP, 7.f);
@@ -780,7 +781,7 @@ void AGTA7HUD::DrawGameplayHUD(float W, float H)
 		{
 			const float SX = W - 38.f - (4 - i) * 22.f;
 			const bool bLit = i < GM->WantedStars;
-			DrawStar(SX, 88.f, 8.f, bLit ? ((GM->WantedStars >= 3) ? LMUI::Coral : LMUI::Gold) : LMUI::A(LMUI::White, 0.18f));
+			if (GM->WantedStars > 0) DrawStar(SX, 88.f, 8.f, bLit ? FLinearColor(0.95f, 0.34f, 0.62f, 1.f) : FLinearColor(0.08f, 0.10f, 0.14f, 0.45f));
 		}
 
 		if (ABaileyCharacter* OnFoot = Cast<ABaileyCharacter>(P))

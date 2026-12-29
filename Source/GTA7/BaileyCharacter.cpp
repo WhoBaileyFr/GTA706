@@ -267,9 +267,9 @@ void ABaileyCharacter::BeginPlay()
 		if (BeanieMesh)
 		{
 			BeanieMesh->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("Head"));
-			BeanieMesh->SetRelativeLocation(FVector(0.f, 11.5f, -1.0f));
+			BeanieMesh->SetRelativeLocation(FVector(0.f, 15.5f, 2.5f));
 			BeanieMesh->SetRelativeRotation(FRotator::ZeroRotator);
-			BeanieMesh->SetRelativeScale3D(FVector(0.26f, 0.22f, 0.26f));
+			BeanieMesh->SetRelativeScale3D(FVector(0.24f, 0.17f, 0.24f));
 			BeanieMesh->SetHiddenInGame(false);
 			BeanieMesh->SetVisibility(true);
 		}

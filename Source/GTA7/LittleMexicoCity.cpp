@@ -407,6 +407,12 @@ void ALittleMexicoCity::SpawnBoulevardArch(int32 Index, float XPos, const FStrin
 
 void ALittleMexicoCity::SpawnTree(int32 Index, const FVector& BasePos)
 {
+	// Keep trees off parked cars & Bailey spawn zone
+	for (TActorIterator<AGTA7Vehicle> VIt(GetWorld()); VIt; ++VIt)
+	{
+		if (FVector::Dist2D(VIt->GetActorLocation(), BasePos) < 520.f) return;
+	}
+	if (FVector::Dist2D(FVector(-2780.f, 880.f, 0.f), BasePos) < 600.f) return;
 	bool bSpruce = (Index % 2 == 0);
 	const TCHAR* Paths[3] = {
 		bSpruce ? TEXT("/Game/LittleMexico/CleanModels/spruce/spruce/StaticMeshes/trunk_lod1.trunk_lod1")

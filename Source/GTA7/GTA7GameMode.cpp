@@ -607,6 +607,7 @@ void AGTA7GameMode::CompleteStep()
 void AGTA7GameMode::StartStoryMode()
 {
 	GameStateMode = EGTA7State::Playing;
+	SetActorTickEnabled(true);
 	bShowControlsOverlay = false;
 	Cash = 1500;
 	WantedStars = 0;
@@ -627,6 +628,7 @@ void AGTA7GameMode::StartStoryMode()
 void AGTA7GameMode::StartFreeRoam()
 {
 	GameStateMode = EGTA7State::Playing;
+	SetActorTickEnabled(true);
 	bShowControlsOverlay = false;
 	DialogueQueue.Empty();
 	DialogueTimer = 0.f;
@@ -646,6 +648,7 @@ void AGTA7GameMode::RestartCurrentMission()
 		return;
 	}
 	GameStateMode = EGTA7State::Playing;
+	SetActorTickEnabled(true);
 	bShowControlsOverlay = false;
 	DialogueQueue.Empty();
 	DialogueTimer = 0.f;
@@ -675,6 +678,7 @@ void AGTA7GameMode::TogglePause()
 	else if (GameStateMode == EGTA7State::Paused)
 	{
 		GameStateMode = EGTA7State::Playing;
+	SetActorTickEnabled(true);
 		bShowControlsOverlay = false;
 	}
 	UpdateInputMode();
@@ -784,6 +788,13 @@ FString AGTA7GameMode::GetStoryProgressLabel() const
 void AGTA7GameMode::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	if (GameStateMode == EGTA7State::Playing)
+	{
+		if (APlayerController* FPC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
+		{
+			if (FPC->bShowMouseCursor) { UpdateInputMode(); }
+		}
+	}
 
 	if (APlayerController* GPC = GetWorld()->GetFirstPlayerController())
 	{
