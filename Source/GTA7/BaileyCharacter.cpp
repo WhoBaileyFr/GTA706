@@ -541,7 +541,7 @@ void ABaileyCharacter::Tick(float DeltaTime)
 				if (FMath::Abs(DX) < 300.f && FMath::Abs(DY) < 300.f)
 				{
 					YawDeg = DX * 0.24f * Sens;
-					PitchDeg = DY * 0.18f * Sens;
+					PitchDeg = -DY * 0.18f * Sens;
 				}
 			}
 			LastMouseX = CurPos.X;
@@ -577,7 +577,7 @@ void ABaileyCharacter::Tick(float DeltaTime)
 	{
 		FRotator CR = PC->GetControlRotation();
 		CR.Yaw = FRotator::NormalizeAxis(CR.Yaw + YawDeg);
-		CR.Pitch = FMath::Clamp(FRotator::NormalizeAxis(CR.Pitch) - PitchDeg, -60.f, 35.f);
+		CR.Pitch = FMath::Clamp(FRotator::NormalizeAxis(CR.Pitch) + PitchDeg, -60.f, 35.f);
 		CR.Roll = 0.f;
 		PC->SetControlRotation(CR);
 	}

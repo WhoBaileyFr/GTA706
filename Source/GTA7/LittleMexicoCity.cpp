@@ -817,8 +817,8 @@ void ALittleMexicoCity::BuildSoulCityPopulation()
 		{
 			const FVector P = Desired + N;
 			float GZ = 0.f;
-			if (!TraceSoulGround(P, GroundZ + 220.f, GZ)) continue;
-			if (FMath::Abs(GZ - GroundZ) > 260.f) continue;
+			if (!TraceSoulGround(P, GroundZ + 95.f, GZ)) continue;
+			if (FMath::Abs(GZ - GroundZ) > 65.f) continue;
 			const FVector Feet(P.X, P.Y, GZ);
 			if (!IsSoulSpotClear(Feet, Radius, HalfH)) continue;
 			OutFeet = Feet;
@@ -854,7 +854,7 @@ void ALittleMexicoCity::BuildSoulCityPopulation()
 		{
 			const FVector P = Base + Off;
 			float GZ = 0.f;
-			if (!TraceSoulGround(P, GroundZ + 220.f, GZ)) continue;
+			if (!TraceSoulGround(P, GroundZ  + 90.f, GZ)) continue;
 			if (FMath::Abs(GZ - GroundZ) > 200.f) continue;
 			// Car collision box half-extents 230 x 102 x 68, bottom flush with the tires
 			const FVector Center(P.X, P.Y, GZ + 68.f + 8.f);
@@ -869,7 +869,7 @@ void ALittleMexicoCity::BuildSoulCityPopulation()
 			for (const FVector& Cnr : Corners)
 			{
 				float CZ = 0.f;
-				if (!TraceSoulGround(P + Cnr, GroundZ + 220.f, CZ) || FMath::Abs(CZ - GZ) > 30.f) { bFlat = false; break; }
+				if (!TraceSoulGround(P + Cnr, GroundZ  + 90.f, CZ) || FMath::Abs(CZ - GZ) > 30.f) { bFlat = false; break; }
 			}
 			if (!bFlat) continue;
 			FActorSpawnParameters SP;
