@@ -16,7 +16,7 @@ This repo holds the **C++ code and project settings** only. Large art/map files 
    - **ambientCG** (asphalt, concrete, brick, plaster, corrugated metal) → `Content/LittleMexico/`
    - **Poly Haven** (street props, vehicles, trees) → `Content/LittleMexico/AAAProps/` & `Content/LittleMexico/CleanModels/`
 
-For full build commands, known issues, and exact file paths, see [`HANDOFF.md`](./HANDOFF.md).
+For full build commands, known issues, and exact file paths, see [`HANDOFF.md`](./HANDOFF.md). Using an AI coding assistant? Point it at [`AGENTS.md`](./AGENTS.md) first.
 
 ---
 
