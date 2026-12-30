@@ -42,6 +42,7 @@ AGTA7Vehicle::AGTA7Vehicle()
 	SpringArm->CameraLagSpeed = 8.5f;
 	SpringArm->bEnableCameraRotationLag = true;
 	SpringArm->CameraRotationLagSpeed = 7.f;
+	SpringArm->ProbeChannel = ECC_WorldStatic;
 	SpringArm->bDoCollisionTest = true;
 	SpringArm->bUsePawnControlRotation = false;
 

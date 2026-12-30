@@ -8,6 +8,8 @@
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/Engine.h"
+#include "HAL/IConsoleManager.h"
 
 AGTA7GameMode::AGTA7GameMode()
 {
@@ -19,6 +21,29 @@ AGTA7GameMode::AGTA7GameMode()
 void AGTA7GameMode::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// 8 GB MacBook Neo stability: FXAA (no temporal shimmer), classic shadow maps (no VSM flicker),
+	// Lumen off, motion blur off, steady 60 FPS with vsync, 1 GB texture pool.
+	{
+		static const TCHAR* StableCVars[][2] = {
+			{ TEXT("r.AntiAliasingMethod"), TEXT("1") },
+			{ TEXT("r.Shadow.Virtual.Enable"), TEXT("0") },
+			{ TEXT("r.DynamicGlobalIlluminationMethod"), TEXT("0") },
+			{ TEXT("r.ReflectionMethod"), TEXT("0") },
+			{ TEXT("r.MotionBlurQuality"), TEXT("0") },
+			{ TEXT("r.ScreenPercentage"), TEXT("100") },
+			{ TEXT("r.Streaming.PoolSize"), TEXT("1024") },
+			{ TEXT("t.MaxFPS"), TEXT("60") },
+			{ TEXT("r.VSync"), TEXT("1") },
+		};
+		for (const auto& CV : StableCVars)
+		{
+			if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(CV[0]))
+			{
+				Var->Set(CV[1], ECVF_SetByGameSetting);
+			}
+		}
+	}
 
 	FActorSpawnParameters SP;
 	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;

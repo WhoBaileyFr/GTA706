@@ -67,8 +67,12 @@ ABaileyCharacter::ABaileyCharacter()
 	CameraBoom->bUsePawnControlRotation = true;
 	CameraBoom->bEnableCameraLag = true;
 	CameraBoom->CameraLagSpeed = 10.f;
-	CameraBoom->bEnableCameraRotationLag = true;
-	CameraBoom->CameraRotationLagSpeed = 12.f;
+	// Instant 360 look: rotation lag made the view trail and wobble behind the mouse/trackpad.
+	CameraBoom->bEnableCameraRotationLag = false;
+	// Soul: City is full of thin props, fences and wires; the default camera probe kept snapping the
+	// boom in and out against them (visible shake). Pull in only for solid walls/buildings.
+	CameraBoom->ProbeSize = 10.f;
+	CameraBoom->ProbeChannel = ECC_WorldStatic;
 
 	FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
 	FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
@@ -502,8 +506,22 @@ void ABaileyCharacter::Tick(float DeltaTime)
 	float MX = 0.f, MY = 0.f;
 	PC->GetInputMouseDelta(MX, MY);
 	float Sens = GM ? GM->MouseSensitivity : 1.0f;
-	if (FMath::Abs(MX) > 0.001f) AddControllerYawInput(MX * 0.85f * Sens);
-	if (FMath::Abs(MY) > 0.001f) AddControllerPitchInput(-MY * 0.70f * Sens);
+	// Drop sub-pixel trackpad noise so the camera stays still when the hand is resting.
+	if (FMath::Abs(MX) < 0.02f) MX = 0.f;
+	if (FMath::Abs(MY) < 0.02f) MY = 0.f;
+	if (MX != 0.f) AddControllerYawInput(MX * 0.85f * Sens);
+	if (MY != 0.f) AddControllerPitchInput(-MY * 0.70f * Sens);
+	// Keep the look pitch in a sane range so the spring arm never flips over the top or under the floor.
+	{
+		FRotator CR = PC->GetControlRotation();
+		const float Pitch = FRotator::NormalizeAxis(CR.Pitch);
+		const float Clamped = FMath::Clamp(Pitch, -60.f, 35.f);
+		if (!FMath::IsNearlyEqual(Pitch, Clamped, 0.01f))
+		{
+			CR.Pitch = Clamped;
+			PC->SetControlRotation(CR);
+		}
+	}
 	if (PC->IsInputKeyDown(EKeys::Left))  AddControllerYawInput(-110.f * DeltaTime);
 	if (PC->IsInputKeyDown(EKeys::Right)) AddControllerYawInput( 110.f * DeltaTime);
 
