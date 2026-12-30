@@ -97,4 +97,7 @@ private:
 	void FireGlock();
 	void ReloadGlock();
 	void UpdateNearbyVehicle();
+	// Lightly smoothed mouse/trackpad look in degrees (see Tick)
+	float SmoothedLookYaw = 0.f;
+	float SmoothedLookPitch = 0.f;
 };

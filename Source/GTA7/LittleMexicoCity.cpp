@@ -728,6 +728,31 @@ void ALittleMexicoCity::BuildSoulCityPopulation()
 	ShopZones.Empty();
 	BuildingFootprints.Empty();
 
+	// Subtle cinematic grade for Soul: City only (post-process, no new content, no extra lights).
+	// Slightly warmer white balance, a touch more contrast and saturation, gentle vignette, and a
+	// small exposure lift so the streets read richer instead of flat blue-gray.
+	{
+		UPostProcessComponent* PP = NewObject<UPostProcessComponent>(this, TEXT("SoulCityCinematicPP"));
+		PP->SetupAttachment(RootComponent);
+		PP->bUnbound = true;
+		PP->Priority = 10.f;
+		PP->Settings.bOverride_WhiteTemp = true;
+		PP->Settings.WhiteTemp = 6200.f;
+		PP->Settings.bOverride_ColorContrast = true;
+		PP->Settings.ColorContrast = FVector4(1.07f, 1.06f, 1.05f, 1.0f);
+		PP->Settings.bOverride_ColorSaturation = true;
+		PP->Settings.ColorSaturation = FVector4(1.08f, 1.06f, 1.02f, 1.0f);
+		PP->Settings.bOverride_ColorGain = true;
+		PP->Settings.ColorGain = FVector4(1.03f, 1.0f, 0.96f, 1.0f);
+		PP->Settings.bOverride_VignetteIntensity = true;
+		PP->Settings.VignetteIntensity = 0.28f;
+		PP->Settings.bOverride_BloomIntensity = true;
+		PP->Settings.BloomIntensity = 0.45f;
+		PP->Settings.bOverride_AutoExposureBias = true;
+		PP->Settings.AutoExposureBias = 0.35f;
+		PP->RegisterComponent();
+	}
+
 	// 1. Bailey starts on the map's own PlayerStart, snapped down onto the real street surface.
 	FVector StartLoc(-3088.7f, 568.6f, 122.7f); // LV_Soul_Slum PlayerStart_1 (fallback if the actor is missing)
 	float StartYaw = 0.f;

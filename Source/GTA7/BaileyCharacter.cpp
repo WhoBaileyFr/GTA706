@@ -30,11 +30,16 @@ ABaileyCharacter::ABaileyCharacter()
 	bUseControllerRotationRoll = false;
 
 	GetCharacterMovement()->bOrientRotationToMovement = true;
-	GetCharacterMovement()->RotationRate = FRotator(0.f, 540.f, 0.f);
+	GetCharacterMovement()->RotationRate = FRotator(0.f, 500.f, 0.f);
+	// Grounded GTA-style footing: quick but weighty starts, firm stops, no ice-skating.
+	GetCharacterMovement()->MaxAcceleration = 1500.f;
+	GetCharacterMovement()->BrakingDecelerationWalking = 1700.f;
+	GetCharacterMovement()->GroundFriction = 7.5f;
+	GetCharacterMovement()->BrakingFrictionFactor = 1.0f;
 	// Grounded, realistic ~2 ft athletic human jump
 	GetCharacterMovement()->JumpZVelocity = 400.f;
 	GetCharacterMovement()->GravityScale = 1.35f;
-	GetCharacterMovement()->AirControl = 0.25f;
+	GetCharacterMovement()->AirControl = 0.30f;
 	GetCharacterMovement()->MaxWalkSpeed = 360.f;
 
 	// Load real UE 5.9 Manny Mannequin + Unarmed AnimBP + Pistol Fire Montage
@@ -66,7 +71,8 @@ ABaileyCharacter::ABaileyCharacter()
 	CameraBoom->SocketOffset = FVector(0.f, 52.f, 50.f);
 	CameraBoom->bUsePawnControlRotation = true;
 	CameraBoom->bEnableCameraLag = true;
-	CameraBoom->CameraLagSpeed = 10.f;
+	CameraBoom->CameraLagSpeed = 14.f;
+	CameraBoom->CameraLagMaxDistance = 60.f;
 	// Instant 360 look: rotation lag made the view trail and wobble behind the mouse/trackpad.
 	CameraBoom->bEnableCameraRotationLag = false;
 	// Soul: City is full of thin props, fences and wires; the default camera probe kept snapping the
@@ -503,14 +509,28 @@ void ABaileyCharacter::Tick(float DeltaTime)
 	}
 
 	// Smooth Mouse & Trackpad Camera Orbit + Arrow fallback
+	// ROOT CAUSE of "can't look around" after 14b4ade: DefaultInput.ini sets the MouseX/MouseY axis
+	// sensitivity to 0.07, and GetInputMouseDelta() returns that already-scaled value. The 0.02
+	// "sub-pixel" deadzone added in 14b4ade therefore discarded every delta below ~0.29 raw pixels
+	// per frame, so normal mouse/trackpad motion barely or never turned the camera.
+	// Fix: no deadzone. Convert back to raw pixels, apply a degrees-per-pixel sensitivity close to the
+	// original feel, and lightly smooth the look to remove jitter without feeling floaty.
 	float MX = 0.f, MY = 0.f;
 	PC->GetInputMouseDelta(MX, MY);
 	float Sens = GM ? GM->MouseSensitivity : 1.0f;
-	// Drop sub-pixel trackpad noise so the camera stays still when the hand is resting.
-	if (FMath::Abs(MX) < 0.02f) MX = 0.f;
-	if (FMath::Abs(MY) < 0.02f) MY = 0.f;
-	if (MX != 0.f) AddControllerYawInput(MX * 0.85f * Sens);
-	if (MY != 0.f) AddControllerPitchInput(-MY * 0.70f * Sens);
+	const float AxisSens = 0.07f; // MouseX/MouseY Sensitivity in Config/DefaultInput.ini
+	const float RawX = MX / AxisSens;
+	const float RawY = MY / AxisSens;
+	const float TargetYaw = RawX * 0.065f * Sens;    // degrees this frame (was RawX * 0.07 * 0.85)
+	const float TargetPitch = RawY * 0.052f * Sens;  // degrees this frame (was RawY * 0.07 * 0.70)
+	const float SmoothAlpha = 1.f - FMath::Exp(-DeltaTime * 40.f);
+	SmoothedLookYaw = FMath::Lerp(SmoothedLookYaw, TargetYaw, SmoothAlpha);
+	SmoothedLookPitch = FMath::Lerp(SmoothedLookPitch, TargetPitch, SmoothAlpha);
+	if (RawX == 0.f && FMath::Abs(SmoothedLookYaw) < 0.002f) SmoothedLookYaw = 0.f;
+	if (RawY == 0.f && FMath::Abs(SmoothedLookPitch) < 0.002f) SmoothedLookPitch = 0.f;
+	// Legacy input scales are 1.0 in UE 5.9, so these values are degrees. Same signs as before.
+	if (SmoothedLookYaw != 0.f) AddControllerYawInput(SmoothedLookYaw);
+	if (SmoothedLookPitch != 0.f) AddControllerPitchInput(-SmoothedLookPitch);
 	// Keep the look pitch in a sane range so the spring arm never flips over the top or under the floor.
 	{
 		FRotator CR = PC->GetControlRotation();

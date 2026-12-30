@@ -355,22 +355,31 @@ void AGTA7Vehicle::Tick(float DeltaTime)
 		}
 		else if (Throttle > 0.f)
 		{
-			CurrentSpeed = FMath::Clamp(CurrentSpeed + Acceleration * DeltaTime, -950.f, MaxSpeed);
+			// Acceleration curve: strong pull from a stop, easing off toward top speed
+			const float SpeedRatio = FMath::Clamp(CurrentSpeed / MaxSpeed, 0.f, 1.f);
+			const float AccelCurve = FMath::Lerp(1.15f, 0.45f, SpeedRatio * SpeedRatio);
+			CurrentSpeed = FMath::Clamp(CurrentSpeed + Acceleration * AccelCurve * DeltaTime, -950.f, MaxSpeed);
 		}
 		else if (Throttle < 0.f)
 		{
-			float BrakeForce = (CurrentSpeed > 50.f) ? Acceleration * 1.9f : Acceleration * 0.9f;
+			float BrakeForce = (CurrentSpeed > 50.f) ? Acceleration * 2.2f : Acceleration * 0.9f;
 			CurrentSpeed = FMath::Clamp(CurrentSpeed - BrakeForce * DeltaTime, -950.f, MaxSpeed);
 		}
 		else
 		{
-			CurrentSpeed = FMath::FInterpTo(CurrentSpeed, 0.f, DeltaTime, 1.35f);
+			// Coasting: engine braking, a bit firmer so lifting off slows the car naturally
+			CurrentSpeed = FMath::FInterpTo(CurrentSpeed, 0.f, DeltaTime, 1.6f);
+			if (FMath::Abs(CurrentSpeed) < 4.f) CurrentSpeed = 0.f;
 		}
 
 		// Smooth speed-sensitive steering
-		CurrentSteer = FMath::FInterpTo(CurrentSteer, Steer, DeltaTime, 9.f);
-		float SpeedFactor = FMath::Clamp(FMath::Abs(CurrentSpeed) / 700.f, 0.f, 1.f);
-		float HighSpeedDamp = FMath::Lerp(1.0f, 0.58f, FMath::Clamp(FMath::Abs(CurrentSpeed) / MaxSpeed, 0.f, 1.f));
+		// Steering: responsive turn-in, quicker self-centering when the key is released
+		const float SteerInterp = (Steer == 0.f) ? 12.f : 8.f;
+		CurrentSteer = FMath::FInterpTo(CurrentSteer, Steer, DeltaTime, SteerInterp);
+		if (Steer == 0.f && FMath::Abs(CurrentSteer) < 0.01f) CurrentSteer = 0.f;
+		float SpeedFactor = FMath::Clamp(FMath::Abs(CurrentSpeed) / 550.f, 0.f, 1.f);
+		// Speed-sensitive steering: full lock at low speed, steadier at high speed
+		float HighSpeedDamp = FMath::Lerp(1.0f, 0.48f, FMath::Clamp(FMath::Abs(CurrentSpeed) / MaxSpeed, 0.f, 1.f));
 		float DriftBoost = bHandbrake ? 1.45f : 1.0f;
 		float DirSign = (CurrentSpeed >= 0.f) ? 1.f : -1.f;
 		float DeltaYaw = CurrentSteer * TurnRate * SpeedFactor * HighSpeedDamp * DriftBoost * DirSign * DeltaTime;
@@ -403,11 +412,15 @@ void AGTA7Vehicle::Tick(float DeltaTime)
 		// Smooth GTA Chase Camera (Mouse/Trackpad Orbit + Auto-Center behind car!)
 		float MX = 0.f, MY = 0.f;
 		PC->GetInputMouseDelta(MX, MY);
-		if (FMath::Abs(MX) > 0.05f || FMath::Abs(MY) > 0.05f)
+		// MouseX/MouseY arrive scaled by the 0.07 axis sensitivity; convert back to raw pixels so
+		// small trackpad movements still orbit the chase camera. Same signs and feel as before.
+		const float RawX = MX / 0.07f;
+		const float RawY = MY / 0.07f;
+		if (RawX != 0.f || RawY != 0.f)
 		{
 			float Sens = GM ? GM->MouseSensitivity : 1.0f;
-			CamYawOffset = FMath::Clamp(CamYawOffset + MX * 2.2f * Sens, -150.f, 150.f);
-			CamPitch = FMath::Clamp(CamPitch + MY * 1.6f * Sens, -38.f, 8.f);
+			CamYawOffset = FMath::Clamp(CamYawOffset + RawX * 0.154f * Sens, -150.f, 150.f);
+			CamPitch = FMath::Clamp(CamPitch + RawY * 0.112f * Sens, -38.f, 8.f);
 			IdleOrbitTimer = 0.f;
 		}
 		else

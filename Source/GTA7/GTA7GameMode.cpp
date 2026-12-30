@@ -35,6 +35,18 @@ void AGTA7GameMode::BeginPlay()
 			{ TEXT("r.Streaming.PoolSize"), TEXT("1024") },
 			{ TEXT("t.MaxFPS"), TEXT("60") },
 			{ TEXT("r.VSync"), TEXT("1") },
+			// Cinematic clarity on the 8 GB Mac: sharper classic shadows, clean bloom/AO/SSR, sharpening
+			{ TEXT("r.ShadowQuality"), TEXT("3") },
+			{ TEXT("r.Shadow.MaxResolution"), TEXT("1024") },
+			{ TEXT("r.Shadow.CSM.MaxCascades"), TEXT("3") },
+			{ TEXT("r.BloomQuality"), TEXT("3") },
+			{ TEXT("r.AmbientOcclusionLevels"), TEXT("1") },
+			{ TEXT("r.SSR.Quality"), TEXT("2") },
+			{ TEXT("r.Tonemapper.Sharpen"), TEXT("0.5") },
+			{ TEXT("r.MaxAnisotropy"), TEXT("8") },
+			{ TEXT("r.ViewDistanceScale"), TEXT("1.2") },
+			{ TEXT("r.SkeletalMeshLODBias"), TEXT("0") },
+			{ TEXT("r.MipMapLODBias"), TEXT("0") },
 		};
 		for (const auto& CV : StableCVars)
 		{
