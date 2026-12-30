@@ -10,6 +10,7 @@ class GTA7_API AGTA7HUD : public AHUD
 
 public:
 	virtual void DrawHUD() override;
+	bool IsWeaponWheelOpen() const { return bShowWeaponWheel; }
 
 private:
 	bool bShowFullMap = false;

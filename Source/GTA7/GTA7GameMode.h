@@ -123,6 +123,10 @@ public:
 private:
 	void AdvanceMissionStage(int32 NewStage);
 	void UpdateInputMode();
+	// macOS: a menu click's mouse-up can drop capture right after we resume, so re-apply
+	// game-only capture for a few frames after every transition into Playing.
+	int32 PendingCaptureFrames = 0;
+	void ApplyGameplayCapture();
 
 	void BuildStorySteps();
 	void BeginMission(int32 MissionNumber);

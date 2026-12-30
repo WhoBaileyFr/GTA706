@@ -17,6 +17,7 @@
 #include "Engine/StaticMesh.h"
 #include "LittleMexicoCity.h"
 #include "EngineUtils.h"
+#include "GTA7HUD.h"
 
 ABaileyCharacter::ABaileyCharacter()
 {
@@ -497,6 +498,7 @@ void ABaileyCharacter::Tick(float DeltaTime)
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC || (GM && GM->GameStateMode != EGTA7State::Playing))
 	{
+		bHasLastMousePos = false;
 		return;
 	}
 
@@ -519,8 +521,44 @@ void ABaileyCharacter::Tick(float DeltaTime)
 	PC->GetInputMouseDelta(MX, MY);
 	float Sens = GM ? GM->MouseSensitivity : 1.0f;
 	const float AxisSens = 0.07f; // MouseX/MouseY Sensitivity in Config/DefaultInput.ini
-	const float RawX = MX / AxisSens;
-	const float RawY = MY / AxisSens;
+	float RawX = MX / AxisSens;
+	float RawY = MY / AxisSens;
+	// macOS fallback: if the hardware cursor is not captured (the arrow stays visible), the engine
+	// reports no mouse delta. Track the cursor position instead so swiping still turns the camera.
+	{
+		const AGTA7HUD* HUD = Cast<AGTA7HUD>(PC->GetHUD());
+		const bool bWheelOpen = HUD && HUD->IsWeaponWheelOpen();
+		float CurX = 0.f, CurY = 0.f;
+		if (bWheelOpen || !PC->GetMousePosition(CurX, CurY))
+		{
+			bHasLastMousePos = false;
+		}
+		else
+		{
+			if (FMath::Abs(RawX) < 1e-3f && FMath::Abs(RawY) < 1e-3f && bHasLastMousePos)
+			{
+				const float DX = CurX - LastMouseX;
+				const float DY = CurY - LastMouseY;
+				if (FMath::Abs(DX) <= 250.f && FMath::Abs(DY) <= 250.f)
+				{
+					RawX = DX;
+					RawY = DY;
+				}
+			}
+			LastMouseX = CurX;
+			LastMouseY = CurY;
+			bHasLastMousePos = true;
+			int32 ViewW = 0, ViewH = 0;
+			PC->GetViewportSize(ViewW, ViewH);
+			if (ViewW > 300 && ViewH > 300 &&
+				(CurX < 120.f || CurY < 120.f || CurX > ViewW - 120.f || CurY > ViewH - 120.f))
+			{
+				PC->SetMouseLocation(ViewW / 2, ViewH / 2);
+				LastMouseX = float(ViewW / 2);
+				LastMouseY = float(ViewH / 2);
+			}
+		}
+	}
 	const float TargetYaw = RawX * 0.065f * Sens;    // degrees this frame (was RawX * 0.07 * 0.85)
 	const float TargetPitch = RawY * 0.052f * Sens;  // degrees this frame (was RawY * 0.07 * 0.70)
 	const float SmoothAlpha = 1.f - FMath::Exp(-DeltaTime * 40.f);

@@ -14,6 +14,7 @@
 #include "Engine/World.h"
 #include "CollisionShape.h"
 #include "EngineUtils.h"
+#include "GTA7HUD.h"
 
 AGTA7Vehicle::AGTA7Vehicle()
 {
@@ -303,6 +304,7 @@ void AGTA7Vehicle::Tick(float DeltaTime)
 	AGTA7GameMode* GM = GetWorld() ? Cast<AGTA7GameMode>(GetWorld()->GetAuthGameMode()) : nullptr;
 	if (GM && GM->GameStateMode != EGTA7State::Playing)
 	{
+		bHasLastMousePos = false;
 		return;
 	}
 
@@ -414,8 +416,43 @@ void AGTA7Vehicle::Tick(float DeltaTime)
 		PC->GetInputMouseDelta(MX, MY);
 		// MouseX/MouseY arrive scaled by the 0.07 axis sensitivity; convert back to raw pixels so
 		// small trackpad movements still orbit the chase camera. Same signs and feel as before.
-		const float RawX = MX / 0.07f;
-		const float RawY = MY / 0.07f;
+		float RawX = MX / 0.07f;
+		float RawY = MY / 0.07f;
+		// macOS fallback: cursor-position tracking when the mouse is not captured (see BaileyCharacter).
+		{
+			const AGTA7HUD* HUD = Cast<AGTA7HUD>(PC->GetHUD());
+			const bool bWheelOpen = HUD && HUD->IsWeaponWheelOpen();
+			float CurX = 0.f, CurY = 0.f;
+			if (bWheelOpen || !PC->GetMousePosition(CurX, CurY))
+			{
+				bHasLastMousePos = false;
+			}
+			else
+			{
+				if (FMath::Abs(RawX) < 1e-3f && FMath::Abs(RawY) < 1e-3f && bHasLastMousePos)
+				{
+					const float DX = CurX - LastMouseX;
+					const float DY = CurY - LastMouseY;
+					if (FMath::Abs(DX) <= 250.f && FMath::Abs(DY) <= 250.f)
+					{
+						RawX = DX;
+						RawY = DY;
+					}
+				}
+				LastMouseX = CurX;
+				LastMouseY = CurY;
+				bHasLastMousePos = true;
+				int32 ViewW = 0, ViewH = 0;
+				PC->GetViewportSize(ViewW, ViewH);
+				if (ViewW > 300 && ViewH > 300 &&
+					(CurX < 120.f || CurY < 120.f || CurX > ViewW - 120.f || CurY > ViewH - 120.f))
+				{
+					PC->SetMouseLocation(ViewW / 2, ViewH / 2);
+					LastMouseX = float(ViewW / 2);
+					LastMouseY = float(ViewH / 2);
+				}
+			}
+		}
 		if (RawX != 0.f || RawY != 0.f)
 		{
 			float Sens = GM ? GM->MouseSensitivity : 1.0f;

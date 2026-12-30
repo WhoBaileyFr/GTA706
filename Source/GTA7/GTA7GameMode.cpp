@@ -100,6 +100,7 @@ void AGTA7GameMode::UpdateInputMode()
 
 	if (GameStateMode == EGTA7State::Playing)
 	{
+		PendingCaptureFrames = 6;
 		PC->bShowMouseCursor = false;
 		PC->bEnableClickEvents = false;
 		PC->SetIgnoreLookInput(false);
@@ -110,7 +111,11 @@ void AGTA7GameMode::UpdateInputMode()
 		{
 			VP->SetMouseCaptureMode(EMouseCaptureMode::CapturePermanently_IncludingInitialMouseDown);
 			VP->SetMouseLockMode(EMouseLockMode::LockAlways);
+			VP->SetHideCursorDuringCapture(true);
 		}
+		// Look input is a counter; clear it fully so a menu can never leave the camera ignoring the mouse.
+		PC->ResetIgnoreLookInput();
+		PC->ResetIgnoreMoveInput();
 		if (FSlateApplication::IsInitialized())
 		{
 			FSlateApplication::Get().SetAllUserFocusToGameViewport();
@@ -134,6 +139,28 @@ void AGTA7GameMode::UpdateInputMode()
 		{
 			FSlateApplication::Get().ReleaseAllPointerCapture();
 		}
+	}
+}
+
+void AGTA7GameMode::ApplyGameplayCapture()
+{
+	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (!PC || GameStateMode != EGTA7State::Playing) return;
+	PC->bShowMouseCursor = false;
+	PC->bEnableClickEvents = false;
+	FInputModeGameOnly Mode;
+	Mode.SetConsumeCaptureMouseDown(false);
+	PC->SetInputMode(Mode);
+	if (UGameViewportClient* VP = GetWorld()->GetGameViewport())
+	{
+		VP->SetMouseCaptureMode(EMouseCaptureMode::CapturePermanently_IncludingInitialMouseDown);
+		VP->SetMouseLockMode(EMouseLockMode::LockAlways);
+		VP->SetHideCursorDuringCapture(true);
+	}
+	if (PC->IsLookInputIgnored()) { PC->ResetIgnoreLookInput(); }
+	if (FSlateApplication::IsInitialized())
+	{
+		FSlateApplication::Get().SetAllUserFocusToGameViewport();
 	}
 }
 
@@ -842,6 +869,17 @@ void AGTA7GameMode::Tick(float DeltaTime)
 		if (APlayerController* FPC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
 		{
 			if (FPC->bShowMouseCursor) { UpdateInputMode(); }
+			// Re-apply capture on the frames right after starting/resuming (after the menu mouse-up),
+			// and again whenever the player clicks inside the viewport during gameplay.
+			if (PendingCaptureFrames > 0)
+			{
+				--PendingCaptureFrames;
+				ApplyGameplayCapture();
+			}
+			else if (FPC->WasInputKeyJustPressed(EKeys::LeftMouseButton) || FPC->WasInputKeyJustReleased(EKeys::LeftMouseButton))
+			{
+				ApplyGameplayCapture();
+			}
 		}
 	}
 

@@ -81,6 +81,9 @@ public:
 	float CamPitch = -14.f;
 	int32 CamMode = 0; // 0 = Far Chase, 1 = Close Chase, 2 = Hood
 	float IdleOrbitTimer = 0.f;
+	bool bHasLastMousePos = false;
+	float LastMouseX = 0.f;
+	float LastMouseY = 0.f;
 	float CityBaseZ = 1500.f;
 
 private:

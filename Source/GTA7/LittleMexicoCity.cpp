@@ -13,6 +13,8 @@
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/PostProcessComponent.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Engine/SkyLight.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
@@ -735,22 +737,53 @@ void ALittleMexicoCity::BuildSoulCityPopulation()
 		UPostProcessComponent* PP = NewObject<UPostProcessComponent>(this, TEXT("SoulCityCinematicPP"));
 		PP->SetupAttachment(RootComponent);
 		PP->bUnbound = true;
-		PP->Priority = 10.f;
+		PP->Priority = 100.f; // win over the map's own post-process volumes
 		PP->Settings.bOverride_WhiteTemp = true;
 		PP->Settings.WhiteTemp = 6200.f;
 		PP->Settings.bOverride_ColorContrast = true;
-		PP->Settings.ColorContrast = FVector4(1.07f, 1.06f, 1.05f, 1.0f);
+		PP->Settings.ColorContrast = FVector4(1.06f, 1.06f, 1.06f, 1.0f);
 		PP->Settings.bOverride_ColorSaturation = true;
 		PP->Settings.ColorSaturation = FVector4(1.08f, 1.06f, 1.02f, 1.0f);
 		PP->Settings.bOverride_ColorGain = true;
-		PP->Settings.ColorGain = FVector4(1.03f, 1.0f, 0.96f, 1.0f);
+		// Brighten the dark alleys: lift gain and gamma so Bailey and the street read clearly.
+		PP->Settings.ColorGain = FVector4(1.55f, 1.48f, 1.38f, 1.0f);
+		PP->Settings.bOverride_ColorGamma = true;
+		PP->Settings.ColorGamma = FVector4(1.14f, 1.12f, 1.09f, 1.0f);
 		PP->Settings.bOverride_VignetteIntensity = true;
-		PP->Settings.VignetteIntensity = 0.28f;
+		PP->Settings.VignetteIntensity = 0.22f;
 		PP->Settings.bOverride_BloomIntensity = true;
 		PP->Settings.BloomIntensity = 0.45f;
 		PP->Settings.bOverride_AutoExposureBias = true;
 		PP->Settings.AutoExposureBias = 0.35f;
 		PP->RegisterComponent();
+	}
+
+	// Thin out heavy ground fog so the street isn't choked in gray smoke.
+	for (TActorIterator<AExponentialHeightFog> It(W); It; ++It)
+	{
+		if (UExponentialHeightFogComponent* FC = It->GetComponent())
+		{
+			const float NewDensity = FMath::Min(FC->FogDensity * 0.45f, 0.015f);
+			UE_LOG(LogTemp, Log, TEXT("SoulCity: fog %s density %.4f -> %.4f"), *It->GetName(), FC->FogDensity, NewDensity);
+			FC->SetFogDensity(NewDensity);
+		}
+	}
+	// Gently raise very dim sun / sky fill without washing out highlights.
+	for (TActorIterator<ADirectionalLight> It(W); It; ++It)
+	{
+		if (UDirectionalLightComponent* DC = Cast<UDirectionalLightComponent>(It->GetLightComponent()))
+		{
+			UE_LOG(LogTemp, Log, TEXT("SoulCity: sun %s intensity %.2f"), *It->GetName(), DC->Intensity);
+			if (DC->Intensity < 2.5f) DC->SetIntensity(2.5f);
+		}
+	}
+	for (TActorIterator<ASkyLight> It(W); It; ++It)
+	{
+		if (USkyLightComponent* SC = It->GetLightComponent())
+		{
+			UE_LOG(LogTemp, Log, TEXT("SoulCity: skylight %s intensity %.2f"), *It->GetName(), SC->Intensity);
+			if (SC->Intensity < 1.5f) SC->SetIntensity(1.5f);
+		}
 	}
 
 	// 1. Bailey starts on the map's own PlayerStart, snapped down onto the real street surface.

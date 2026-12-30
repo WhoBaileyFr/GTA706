@@ -100,4 +100,8 @@ private:
 	// Lightly smoothed mouse/trackpad look in degrees (see Tick)
 	float SmoothedLookYaw = 0.f;
 	float SmoothedLookPitch = 0.f;
+	// macOS fallback: cursor position tracking when the OS refuses to lock/capture the mouse
+	bool bHasLastMousePos = false;
+	float LastMouseX = 0.f;
+	float LastMouseY = 0.f;
 };
