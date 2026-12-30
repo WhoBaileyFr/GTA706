@@ -669,6 +669,7 @@ void AGTA7GameMode::StartFreeRoam()
 	DialogueQueue.Empty();
 	DialogueTimer = 0.f;
 	Cash = 1500;
+	WantedStars = 0;
 	bStoryMode = false;
 	bAwaitingChapter3Choice = false;
 	AdvanceMissionStage(7);

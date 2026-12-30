@@ -12,6 +12,7 @@
 #include "UObject/ConstructorHelpers.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
+#include "CollisionShape.h"
 #include "EngineUtils.h"
 
 AGTA7Vehicle::AGTA7Vehicle()
@@ -257,9 +258,30 @@ void AGTA7Vehicle::ExitVehicle()
 	if (!CurrentDriver) return;
 	ABaileyCharacter* Driver = CurrentDriver;
 	CurrentDriver = nullptr;
+	// A parked car must not keep its old momentum for the next time it is entered
+	CurrentSpeed = 0.f;
+	CurrentSteer = 0.f;
 	SeatedDriverMesh->SetVisibility(false);
 
-	FVector ExitLoc = GetActorLocation() - GetActorRightVector() * 165.f + FVector(0.f, 0.f, 45.f);
+	// Step out on the driver's side; if a wall or prop is there, try the other side, behind, then above
+	const FVector Up(0.f, 0.f, 45.f);
+	const FVector Candidates[] = {
+		GetActorLocation() - GetActorRightVector() * 165.f + Up,
+		GetActorLocation() + GetActorRightVector() * 165.f + Up,
+		GetActorLocation() - GetActorForwardVector() * 310.f + Up
+	};
+	FVector ExitLoc = GetActorLocation() + FVector(0.f, 0.f, 180.f);
+	FCollisionQueryParams ExitQuery(SCENE_QUERY_STAT(VehicleExit), false);
+	ExitQuery.AddIgnoredActor(this);
+	ExitQuery.AddIgnoredActor(Driver);
+	for (const FVector& Candidate : Candidates)
+	{
+		if (!GetWorld()->OverlapBlockingTestByChannel(Candidate, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(42.f, 92.f), ExitQuery))
+		{
+			ExitLoc = Candidate;
+			break;
+		}
+	}
 	Driver->SetActorLocation(ExitLoc, false, nullptr, ETeleportType::TeleportPhysics);
 	Driver->SetActorRotation(FRotator(0.f, GetActorRotation().Yaw, 0.f));
 	Driver->SetActorHiddenInGame(false);
@@ -289,11 +311,6 @@ void AGTA7Vehicle::Tick(float DeltaTime)
 		APlayerController* PC = Cast<APlayerController>(GetController());
 		if (!PC) return;
 
-		if (PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::Tab) || PC->WasInputKeyJustPressed(EKeys::P))
-		{
-			if (GM) GM->TogglePause();
-			return;
-		}
 		if (PC->WasInputKeyJustPressed(EKeys::E))
 		{
 			// At 706 Garage, E repairs + resprays instead of exiting (F always exits)

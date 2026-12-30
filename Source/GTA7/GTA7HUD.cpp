@@ -714,6 +714,12 @@ void AGTA7HUD::DrawWeaponWheel(float W, float H)
 			WheelSelectedSlot = i;
 			if (Slots[i].WeaponIdx >= 0)
 			{
+				// Store the ammo of the weapon being put away before switching
+				if (Bailey->CurrentWeapon >= 0 && Bailey->CurrentWeapon < 4)
+				{
+					Bailey->WeaponMag[Bailey->CurrentWeapon] = Bailey->MagAmmo;
+					Bailey->WeaponReserve[Bailey->CurrentWeapon] = Bailey->ReserveAmmo;
+				}
 				Bailey->CurrentWeapon = Slots[i].WeaponIdx;
 				Bailey->bWeaponOwned[Slots[i].WeaponIdx] = true;
 				Bailey->MagAmmo = Bailey->WeaponMag[Slots[i].WeaponIdx];
