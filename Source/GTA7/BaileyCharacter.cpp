@@ -85,6 +85,17 @@ ABaileyCharacter::ABaileyCharacter()
 
 	FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
 	FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
+
+	// Subtle shadowless warm fill light so Bailey's clothes & silhouette stay clearly readable in dark alleys
+	UPointLightComponent* BaileyFill = CreateDefaultSubobject<UPointLightComponent>(TEXT("BaileyFillLight"));
+	BaileyFill->SetupAttachment(RootComponent);
+	BaileyFill->SetRelativeLocation(FVector(-65.f, 35.f, 65.f));
+	BaileyFill->SetIntensity(750.f);
+	BaileyFill->SetAttenuationRadius(260.f);
+	BaileyFill->SetLightColor(FLinearColor(1.0f, 0.88f, 0.76f));
+	BaileyFill->SetCastShadows(false);
+	BaileyFill->bUseInverseSquaredFalloff = false;
+	BaileyFill->LightFalloffExponent = 2.0f;
 	FollowCamera->bUsePawnControlRotation = false;
 	FollowCamera->FieldOfView = 78.f;
 

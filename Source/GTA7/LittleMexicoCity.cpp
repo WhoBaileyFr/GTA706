@@ -755,6 +755,12 @@ void ALittleMexicoCity::BuildSoulCityPopulation()
 		PP->Settings.BloomIntensity = 0.45f;
 		PP->Settings.bOverride_AutoExposureBias = true;
 		PP->Settings.AutoExposureBias = 0.35f;
+		PP->Settings.bOverride_FilmToe = true;
+		PP->Settings.FilmToe = 0.28f;
+		PP->Settings.bOverride_ColorOffset = true;
+		PP->Settings.ColorOffset = FVector4(0.014f, 0.012f, 0.011f, 0.0f);
+		PP->Settings.bOverride_FilmGrainIntensity = true;
+		PP->Settings.FilmGrainIntensity = 0.0f;
 		PP->RegisterComponent();
 	}
 
@@ -782,7 +788,7 @@ void ALittleMexicoCity::BuildSoulCityPopulation()
 		if (USkyLightComponent* SC = It->GetLightComponent())
 		{
 			UE_LOG(LogTemp, Log, TEXT("SoulCity: skylight %s intensity %.2f"), *It->GetName(), SC->Intensity);
-			if (SC->Intensity < 1.5f) SC->SetIntensity(1.5f);
+			if (SC->Intensity < 2.6f) SC->SetIntensity(2.6f);
 		}
 	}
 
