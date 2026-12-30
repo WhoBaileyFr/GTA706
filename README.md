@@ -1,5 +1,25 @@
 # GTA706 — GTA: Little Mexico (Unreal Engine 5.9)
 
+## What You Need to Download First (Plain & Simple)
+
+This repo holds the **C++ code and project settings** only. Large art/map files aren't stored on GitHub, so grab these free pieces before opening the project:
+
+1. **Unreal Engine 5.9** (free via Epic Games Launcher)
+   - On Mac: Xcode Command Line Tools installed.
+   - On Windows: Visual Studio with the C++ Game Development workload.
+2. **Soul: City (Free on Fab / Epic Games Launcher)** — *the city map*
+   - Open the Epic Games Launcher → Fab → search **Soul: City** (by Epic Games, $0) → click **Add to Project** and select this `GTA7` project so it lands in `Content/SoulCity/`.
+   - Launch map: `/Game/SoulCity/Maps/LV_Soul_Slum?game=/Script/GTA7.GTA7GameMode`.
+3. **Mixamo Characters & Animations (Free at mixamo.com)** — *Bailey, Malik & walking locals*
+   - Download `Ch28`, `Ch33`, and `Ch37` meshes plus `Idle`, `Walking`, `Running`, and `Jumping` animations and import them into `Content/LittleMexico/Mixamo/` (if you skip these, Unreal falls back to the default Manny/Quinn mannequin).
+4. **Optional extra props & materials (all free CC0)**
+   - **ambientCG** (asphalt, concrete, brick, plaster, corrugated metal) → `Content/LittleMexico/`
+   - **Poly Haven** (street props, vehicles, trees) → `Content/LittleMexico/AAAProps/` & `Content/LittleMexico/CleanModels/`
+
+For full build commands, known issues, and exact file paths, see [`HANDOFF.md`](./HANDOFF.md).
+
+---
+
 Native **Unreal Engine 5.9 (C++)** open-world action prototype optimized for Apple Silicon (**MacBook Neo / A18 Pro / 8 GB RAM**) and cross-platform Windows builds.
 
 ## What Is Built & Working
