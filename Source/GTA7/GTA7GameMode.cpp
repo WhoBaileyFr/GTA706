@@ -100,7 +100,7 @@ void AGTA7GameMode::UpdateInputMode()
 
 	if (GameStateMode == EGTA7State::Playing)
 	{
-		PendingCaptureFrames = 6;
+		PendingCaptureFrames = 1;
 		PC->bShowMouseCursor = false;
 		PC->bEnableClickEvents = false;
 		PC->SetIgnoreLookInput(false);

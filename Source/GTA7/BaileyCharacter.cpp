@@ -18,6 +18,8 @@
 #include "LittleMexicoCity.h"
 #include "EngineUtils.h"
 #include "GTA7HUD.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Widgets/SWindow.h"
 
 ABaileyCharacter::ABaileyCharacter()
 {
@@ -510,78 +512,75 @@ void ABaileyCharacter::Tick(float DeltaTime)
 		if (PC->WasInputKeyJustPressed(EKeys::Two)) GM->SelectChapter3Choice(2);
 	}
 
-	// Smooth Mouse & Trackpad Camera Orbit + Arrow fallback
-	// ROOT CAUSE of "can't look around" after 14b4ade: DefaultInput.ini sets the MouseX/MouseY axis
-	// sensitivity to 0.07, and GetInputMouseDelta() returns that already-scaled value. The 0.02
-	// "sub-pixel" deadzone added in 14b4ade therefore discarded every delta below ~0.29 raw pixels
-	// per frame, so normal mouse/trackpad motion barely or never turned the camera.
-	// Fix: no deadzone. Convert back to raw pixels, apply a degrees-per-pixel sensitivity close to the
-	// original feel, and lightly smooth the look to remove jitter without feeling floaty.
-	float MX = 0.f, MY = 0.f;
-	PC->GetInputMouseDelta(MX, MY);
+	// Bulletproof macOS Mouse & Trackpad 360 Camera Look (direct SetControlRotation)
+	const AGTA7HUD* HUD = Cast<AGTA7HUD>(PC->GetHUD());
+	const bool bWheelOpen = HUD && HUD->IsWeaponWheelOpen();
 	float Sens = GM ? GM->MouseSensitivity : 1.0f;
-	const float AxisSens = 0.07f; // MouseX/MouseY Sensitivity in Config/DefaultInput.ini
-	float RawX = MX / AxisSens;
-	float RawY = MY / AxisSens;
-	// macOS fallback: if the hardware cursor is not captured (the arrow stays visible), the engine
-	// reports no mouse delta. Track the cursor position instead so swiping still turns the camera.
+	float YawDeg = 0.f;
+	float PitchDeg = 0.f;
+
+	if (!bWheelOpen)
 	{
-		const AGTA7HUD* HUD = Cast<AGTA7HUD>(PC->GetHUD());
-		const bool bWheelOpen = HUD && HUD->IsWeaponWheelOpen();
-		float CurX = 0.f, CurY = 0.f;
-		if (bWheelOpen || !PC->GetMousePosition(CurX, CurY))
+		float MX = 0.f, MY = 0.f;
+		PC->GetInputMouseDelta(MX, MY);
+		if (FMath::Abs(MX) > 1e-4f || FMath::Abs(MY) > 1e-4f)
 		{
+			const float AxisSens = 0.07f;
+			YawDeg = (MX / AxisSens) * 0.12f * Sens;
+			PitchDeg = (MY / AxisSens) * 0.10f * Sens;
 			bHasLastMousePos = false;
 		}
-		else
+		else if (FSlateApplication::IsInitialized())
 		{
-			if (FMath::Abs(RawX) < 1e-3f && FMath::Abs(RawY) < 1e-3f && bHasLastMousePos)
+			// macOS Slate cursor-pos fallback: always reads live trackpad/mouse points even if unlocked
+			const FVector2D CurPos = FSlateApplication::Get().GetCursorPos();
+			if (bHasLastMousePos)
 			{
-				const float DX = CurX - LastMouseX;
-				const float DY = CurY - LastMouseY;
-				if (FMath::Abs(DX) <= 250.f && FMath::Abs(DY) <= 250.f)
+				const float DX = CurPos.X - LastMouseX;
+				const float DY = CurPos.Y - LastMouseY;
+				if (FMath::Abs(DX) < 300.f && FMath::Abs(DY) < 300.f)
 				{
-					RawX = DX;
-					RawY = DY;
+					YawDeg = DX * 0.24f * Sens;
+					PitchDeg = DY * 0.18f * Sens;
 				}
 			}
-			LastMouseX = CurX;
-			LastMouseY = CurY;
+			LastMouseX = CurPos.X;
+			LastMouseY = CurPos.Y;
 			bHasLastMousePos = true;
-			int32 ViewW = 0, ViewH = 0;
-			PC->GetViewportSize(ViewW, ViewH);
-			if (ViewW > 300 && ViewH > 300 &&
-				(CurX < 120.f || CurY < 120.f || CurX > ViewW - 120.f || CurY > ViewH - 120.f))
+
+			// Recenter only in Slate's own desktop coordinate space so Retina scaling never mismatches
+			if (TSharedPtr<SWindow> Win = FSlateApplication::Get().GetActiveTopLevelWindow())
 			{
-				PC->SetMouseLocation(ViewW / 2, ViewH / 2);
-				LastMouseX = float(ViewW / 2);
-				LastMouseY = float(ViewH / 2);
+				const FSlateRect Rect = Win->GetRectInScreen();
+				const float Margin = 40.f;
+				if (Rect.GetSize().X > 200.f && Rect.GetSize().Y > 200.f &&
+					(CurPos.X < Rect.Left + Margin || CurPos.X > Rect.Right - Margin ||
+					 CurPos.Y < Rect.Top + Margin || CurPos.Y > Rect.Bottom - Margin))
+				{
+					const FVector2D Center = Rect.GetCenter();
+					FSlateApplication::Get().SetCursorPos(Center);
+					LastMouseX = Center.X;
+					LastMouseY = Center.Y;
+				}
 			}
 		}
 	}
-	const float TargetYaw = RawX * 0.065f * Sens;    // degrees this frame (was RawX * 0.07 * 0.85)
-	const float TargetPitch = RawY * 0.052f * Sens;  // degrees this frame (was RawY * 0.07 * 0.70)
-	const float SmoothAlpha = 1.f - FMath::Exp(-DeltaTime * 40.f);
-	SmoothedLookYaw = FMath::Lerp(SmoothedLookYaw, TargetYaw, SmoothAlpha);
-	SmoothedLookPitch = FMath::Lerp(SmoothedLookPitch, TargetPitch, SmoothAlpha);
-	if (RawX == 0.f && FMath::Abs(SmoothedLookYaw) < 0.002f) SmoothedLookYaw = 0.f;
-	if (RawY == 0.f && FMath::Abs(SmoothedLookPitch) < 0.002f) SmoothedLookPitch = 0.f;
-	// Legacy input scales are 1.0 in UE 5.9, so these values are degrees. Same signs as before.
-	if (SmoothedLookYaw != 0.f) AddControllerYawInput(SmoothedLookYaw);
-	if (SmoothedLookPitch != 0.f) AddControllerPitchInput(-SmoothedLookPitch);
-	// Keep the look pitch in a sane range so the spring arm never flips over the top or under the floor.
+	else
+	{
+		bHasLastMousePos = false;
+	}
+
+	if (PC->IsInputKeyDown(EKeys::Left))  YawDeg -= 110.f * DeltaTime;
+	if (PC->IsInputKeyDown(EKeys::Right)) YawDeg += 110.f * DeltaTime;
+
+	if (FMath::Abs(YawDeg) > 1e-5f || FMath::Abs(PitchDeg) > 1e-5f)
 	{
 		FRotator CR = PC->GetControlRotation();
-		const float Pitch = FRotator::NormalizeAxis(CR.Pitch);
-		const float Clamped = FMath::Clamp(Pitch, -60.f, 35.f);
-		if (!FMath::IsNearlyEqual(Pitch, Clamped, 0.01f))
-		{
-			CR.Pitch = Clamped;
-			PC->SetControlRotation(CR);
-		}
+		CR.Yaw = FRotator::NormalizeAxis(CR.Yaw + YawDeg);
+		CR.Pitch = FMath::Clamp(FRotator::NormalizeAxis(CR.Pitch) - PitchDeg, -60.f, 35.f);
+		CR.Roll = 0.f;
+		PC->SetControlRotation(CR);
 	}
-	if (PC->IsInputKeyDown(EKeys::Left))  AddControllerYawInput(-110.f * DeltaTime);
-	if (PC->IsInputKeyDown(EKeys::Right)) AddControllerYawInput( 110.f * DeltaTime);
 
 	// Aiming (Right-Click or Q)
 	bIsAiming = PC->IsInputKeyDown(EKeys::RightMouseButton);
